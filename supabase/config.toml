@@ -1,0 +1,16 @@
+project_id = "arrumo-finance"
+
+[functions.gmail-auth-start]
+verify_jwt = false
+
+[functions.gmail-auth-callback]
+verify_jwt = false
+
+[functions.gmail-sync]
+verify_jwt = false
+
+[functions.gmail-disconnect]
+verify_jwt = false
+
+[functions.recurring-generate]
+verify_jwt = false

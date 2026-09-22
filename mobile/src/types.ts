@@ -1,0 +1,50 @@
+export type ExpenseStatus = 'pending' | 'paid' | 'overdue' | 'needs_review';
+export type ExpenseDisplayStatus = ExpenseStatus | 'partial';
+export type ExpenseSource = 'manual' | 'email' | 'recurring';
+
+export interface Expense {
+  id: string;
+  user_id: string;
+  creditor: string;
+  amount_cents: number | null;
+  currency: string;
+  due_date: string | null;
+  status: ExpenseStatus;
+  payment_parts_total: number;
+  payment_parts_paid: number;
+  source: ExpenseSource;
+  notes: string | null;
+  category: string | null;
+  source_message_id: string | null;
+  recurring_rule_id: string | null;
+  occurrence_month: string | null;
+  email_subject: string | null;
+  sender_email: string | null;
+  email_received_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RecurringRule {
+  id: string;
+  user_id: string;
+  creditor: string;
+  amount_cents: number;
+  currency: string;
+  due_day: number;
+  payment_parts_total: number;
+  start_month: string;
+  end_month: string | null;
+  active: boolean;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GmailConnectionStatus {
+  connected: boolean;
+  email_address: string | null;
+  last_sync_at: string | null;
+  last_sync_error: string | null;
+}

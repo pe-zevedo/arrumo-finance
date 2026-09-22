@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+mobile/node_modules/
+mobile/.expo/
+mobile/expo-qr.png
+mobile/android/
+mobile/ios/
+supabase/.temp/
+supabase/functions/.env
+*.log
+outputs/
+tmp/
+*.zip

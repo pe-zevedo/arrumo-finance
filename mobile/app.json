@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Arrumo",
+    "slug": "arrumo-finance",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "arrumo",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pezevedo.arrumo",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.pezevedo.arrumo",
+      "adaptiveIcon": {
+        "backgroundColor": "#F5F2EA"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-sharing",
+      "expo-camera",
+      "expo-web-browser"
+    ],
+    "owner": "pr_azevedo"
+  }
+}

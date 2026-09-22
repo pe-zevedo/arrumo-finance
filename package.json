@@ -1,0 +1,11 @@
+{
+  "name": "arrumo-finance",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "test:parser": "node --experimental-strip-types --test tests/email-parser.test.ts",
+    "generate:secrets": "node scripts/generate-secrets.mjs"
+  },
+  "type": "module"
+}
