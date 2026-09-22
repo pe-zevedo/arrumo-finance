@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     fontSize: 30,
     lineHeight: 36,
     fontWeight: '800',
-    letterSpacing: -0.8,
+    letterSpacing: 0,
   },
   subtitle: {
     color: colors.textMuted,

@@ -13,6 +13,7 @@ import type { GmailConnectionStatus } from '../types';
 
 interface EmailScreenProps {
   onDataChanged: () => void;
+  onClose?: () => void;
 }
 
 const emptyStatus: GmailConnectionStatus = {
@@ -37,7 +38,7 @@ function isGmailCallback(url: string) {
   }
 }
 
-export function EmailScreen({ onDataChanged }: EmailScreenProps) {
+export function EmailScreen({ onDataChanged, onClose }: EmailScreenProps) {
   const [status, setStatus] = useState<GmailConnectionStatus>(emptyStatus);
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [connecting, setConnecting] = useState(false);
@@ -191,6 +192,7 @@ export function EmailScreen({ onDataChanged }: EmailScreenProps) {
     <Screen
       title="Email monitoring"
       subtitle="Connect a Gmail inbox and turn billing messages into finance lines."
+      right={onClose ? <Button label="Close" onPress={onClose} variant="ghost" /> : undefined}
       refreshing={loadingStatus}
       onRefresh={() => void loadStatus()}
     >

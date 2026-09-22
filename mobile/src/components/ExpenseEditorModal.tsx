@@ -32,6 +32,7 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
   const [creditor, setCreditor] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('EUR');
+  const [label, setLabel] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [paymentPartsTotal, setPaymentPartsTotal] = useState('1');
   const [notes, setNotes] = useState('');
@@ -44,6 +45,7 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
     setCreditor(expense.creditor);
     setAmount(expense.amount_cents === null ? '' : (expense.amount_cents / 100).toFixed(2).replace('.', ','));
     setCurrency(expense.currency);
+    setLabel(expense.category ?? '');
     setDueDate(inputDateFromIso(expense.due_date));
     setPaymentPartsTotal(String(normalizeSplitParts(expense.payment_parts_total)));
     setNotes(expense.notes ?? '');
@@ -95,6 +97,7 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
           creditor: creditor.trim(),
           amount_cents: amountCents,
           currency: normalizedCurrency,
+          category: label.trim() || null,
           due_date: parsedDueDate,
           payment_parts_total: splitParts,
           payment_parts_paid: nextPaidParts,
@@ -221,6 +224,13 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
               </View>
             </View>
             <Field
+              label="Label"
+              value={label}
+              onChangeText={setLabel}
+              placeholder="Housing, groceries, transport"
+              autoCapitalize="words"
+            />
+            <Field
               label="Payment deadline"
               value={dueDate}
               onChangeText={setDueDate}
@@ -279,7 +289,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 28,
     fontWeight: '900',
-    letterSpacing: -0.7,
+    letterSpacing: 0,
   },
   subtitle: {
     color: colors.textMuted,

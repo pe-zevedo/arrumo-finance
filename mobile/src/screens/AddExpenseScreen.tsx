@@ -15,6 +15,7 @@ import type { RecurringRule } from '../types';
 interface AddExpenseScreenProps {
   userId: string;
   onCreated: () => void;
+  onClose?: () => void;
 }
 
 type EntryType = 'one_time' | 'monthly';
@@ -25,11 +26,12 @@ const debtOptions = [
   { label: 'Has debt', value: 'yes' },
 ] as const;
 
-export function AddExpenseScreen({ userId, onCreated }: AddExpenseScreenProps) {
+export function AddExpenseScreen({ userId, onCreated, onClose }: AddExpenseScreenProps) {
   const [entryType, setEntryType] = useState<EntryType>('one_time');
   const [creditor, setCreditor] = useState('');
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState('EUR');
+  const [label, setLabel] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [dueDay, setDueDay] = useState('1');
   const [startMonth, setStartMonth] = useState(inputMonthFromIso(currentMonthIso()));
@@ -59,6 +61,7 @@ export function AddExpenseScreen({ userId, onCreated }: AddExpenseScreenProps) {
     setCreditor('');
     setAmount('');
     setCurrency('EUR');
+    setLabel('');
     setDueDate('');
     setDueDay('1');
     setStartMonth(inputMonthFromIso(currentMonthIso()));
@@ -110,6 +113,7 @@ export function AddExpenseScreen({ userId, onCreated }: AddExpenseScreenProps) {
           source: 'manual',
           payment_parts_total: splitParts,
           payment_parts_paid: 0,
+          category: label.trim() || null,
           notes: notes.trim() || null,
         });
         if (error) throw error;
@@ -146,6 +150,7 @@ export function AddExpenseScreen({ userId, onCreated }: AddExpenseScreenProps) {
             currency: normalizedCurrency,
             due_day: day,
             payment_parts_total: splitParts,
+            category: label.trim() || null,
             start_month: parsedStartMonth,
             active: true,
             notes: notes.trim() || null,
@@ -161,6 +166,7 @@ export function AddExpenseScreen({ userId, onCreated }: AddExpenseScreenProps) {
           currency: normalizedCurrency,
           due_day: day,
           start_month: parsedStartMonth,
+          category: label.trim() || null,
           notes: notes.trim() || null,
           payment_parts_total: splitParts,
           recurring_rule_id: data.id,
@@ -219,7 +225,11 @@ export function AddExpenseScreen({ userId, onCreated }: AddExpenseScreenProps) {
   }
 
   return (
-    <Screen title="Add a bill" subtitle="Create a one-time item or an automatic monthly rule.">
+    <Screen
+      title="Add expense"
+      subtitle="Create a one-time expense or an automatic monthly rule."
+      right={onClose ? <Button label="Close" onPress={onClose} variant="ghost" /> : undefined}
+    >
       <SegmentedControl
         value={entryType}
         onChange={setEntryType}
@@ -235,6 +245,14 @@ export function AddExpenseScreen({ userId, onCreated }: AddExpenseScreenProps) {
           value={creditor}
           onChangeText={setCreditor}
           placeholder="Landlord, electricity company, bank…"
+          autoCapitalize="words"
+        />
+
+        <Field
+          label="Label"
+          value={label}
+          onChangeText={setLabel}
+          placeholder="Housing, groceries, transport"
           autoCapitalize="words"
         />
 
@@ -337,7 +355,7 @@ export function AddExpenseScreen({ userId, onCreated }: AddExpenseScreenProps) {
               <View style={styles.ruleCopy}>
                 <Text style={styles.ruleCreditor}>{rule.creditor}</Text>
                 <Text style={styles.ruleMeta}>
-                  Day {rule.due_day} · {formatCurrency(rule.amount_cents, rule.currency)} · {splitLabel(rule.payment_parts_total)}
+                  Day {rule.due_day} · {formatCurrency(rule.amount_cents, rule.currency)} · {rule.category ?? 'No label'} · {splitLabel(rule.payment_parts_total)}
                 </Text>
               </View>
               <View style={[styles.ruleStatus, rule.active ? styles.ruleActive : styles.rulePaused]}>

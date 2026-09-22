@@ -164,6 +164,8 @@ export function sourceLabel(source: Expense['source']): string {
       return 'Email';
     case 'recurring':
       return 'Recurring';
+    case 'bank':
+      return 'Bank';
     default:
       return 'Manual';
   }

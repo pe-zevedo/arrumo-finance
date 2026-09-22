@@ -14,6 +14,7 @@ interface RecurringRuleRow {
   end_month: string | null;
   active: boolean;
   notes: string | null;
+  category: string | null;
 }
 
 Deno.serve(async (req) => {
@@ -59,6 +60,7 @@ Deno.serve(async (req) => {
           status: 'pending',
           source: 'recurring',
           notes: rule.notes,
+          category: rule.category,
           payment_parts_total: rule.payment_parts_total ?? 1,
           payment_parts_paid: 0,
           recurring_rule_id: rule.id,

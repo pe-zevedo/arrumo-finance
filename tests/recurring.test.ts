@@ -39,6 +39,7 @@ test('mobile recurring save creates current and overdue rows immediately', () =>
     due_day: 5,
     start_month: '2026-07-01',
     notes: 'Lease',
+    category: 'Housing',
     payment_parts_total: 2,
     recurring_rule_id: 'rule',
   }, '2026-09-01');
@@ -51,6 +52,7 @@ test('mobile recurring save creates current and overdue rows immediately', () =>
   assert.equal(rows[2]?.due_date, '2026-09-05');
   assert.equal(rows[2]?.payment_parts_total, 2);
   assert.equal(rows[2]?.payment_parts_paid, 0);
+  assert.equal(rows[2]?.category, 'Housing');
 });
 
 test('mobile recurring save keeps a future first occurrence scheduled', () => {

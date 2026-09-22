@@ -7,6 +7,7 @@ export interface RecurringExpenseInput {
   start_month: string;
   end_month?: string | null;
   notes?: string | null;
+  category?: string | null;
   payment_parts_total: number;
   recurring_rule_id: string;
 }
@@ -20,6 +21,7 @@ export interface RecurringExpenseRow {
   status: 'pending';
   source: 'recurring';
   notes: string | null;
+  category: string | null;
   payment_parts_total: number;
   payment_parts_paid: number;
   recurring_rule_id: string;
@@ -81,6 +83,7 @@ export function buildRecurringExpenseRows(input: RecurringExpenseInput, throughM
       status: 'pending',
       source: 'recurring',
       notes: input.notes ?? null,
+      category: input.category ?? null,
       payment_parts_total: paymentPartsTotal,
       payment_parts_paid: 0,
       recurring_rule_id: input.recurring_rule_id,

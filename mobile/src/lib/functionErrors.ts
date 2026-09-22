@@ -126,8 +126,7 @@ export async function describeFunctionError(
     null;
   const backendMessage = parsed.message ?? rawMessage ?? 'The backend did not return an error description.';
   const code = parsed.code ?? stringValue(functionError?.code);
-  const isOneDrive = context.functionName.startsWith('onedrive-');
-  const backendLabel = isOneDrive ? 'OneDrive' : context.functionName.startsWith('income-') ? 'Income' : 'Gmail';
+  const backendLabel = context.functionName.startsWith('gmail-') ? 'Gmail' : 'Arrumo';
 
   if (name === 'FinanceSessionError') {
     return {
@@ -193,26 +192,10 @@ export async function describeFunctionError(
   }
 
   if (isMissingConfiguration(backendMessage, code)) {
-    const configurationMessage = isOneDrive
-      ? `The OneDrive function is deployed, but Microsoft OAuth is not configured. Set MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET and ONEDRIVE_SHARED_FOLDER_URL in Supabase Edge Function secrets. Backend response: ${backendMessage}`
-      : `The Edge Function is deployed, but one or more Gmail OAuth secrets are missing. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY and OAUTH_STATE_SECRET in Supabase Edge Function secrets, then retry. Supabase applies secret changes immediately; redeploy only when installing updated function code or changing JWT verification. CRON_SECRET is additionally required for scheduled scans. Backend response: ${backendMessage}`;
+    const configurationMessage = `The Edge Function is deployed, but one or more Gmail OAuth secrets are missing. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY and OAUTH_STATE_SECRET in Supabase Edge Function secrets, then retry. Supabase applies secret changes immediately; redeploy only when installing updated function code or changing JWT verification. CRON_SECRET is additionally required for scheduled scans. Backend response: ${backendMessage}`;
     return {
       title: `${backendLabel} backend is not configured`,
       message: appendDiagnostic(configurationMessage, status, requestId),
-      status,
-      code,
-      requestId,
-    };
-  }
-
-  if (context.functionName === 'income-parse' && backendMessage.toLowerCase().includes('income ocr is not configured')) {
-    return {
-      title: 'Handwriting recognition is not configured',
-      message: appendDiagnostic(
-        'Add OPENAI_API_KEY to the Supabase Edge Function secrets, then try the photo again. Backend response: ' + backendMessage,
-        status,
-        requestId,
-      ),
       status,
       code,
       requestId,

@@ -1,38 +1,38 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Users from 'lucide-react-native/icons/users';
+import CircleDollarSign from 'lucide-react-native/icons/circle-dollar-sign';
+import ChartPie from 'lucide-react-native/icons/chart-pie';
+import ReceiptText from 'lucide-react-native/icons/receipt-text';
 import { colors, spacing } from '../theme';
 
-export type TabKey = 'dashboard' | 'expenses' | 'add' | 'email' | 'income-overview' | 'income-add' | 'income-admin';
+export type TabKey = 'expenses' | 'income' | 'division';
 
-const expenseTabs: Array<{ key: TabKey; label: string; icon: string }> = [
-  { key: 'dashboard', label: 'Overview', icon: '⌂' },
-  { key: 'expenses', label: 'Bills', icon: '≡' },
-  { key: 'add', label: 'Add', icon: '+' },
-  { key: 'email', label: 'Email', icon: '✉' },
-];
-
-const incomeTabs: Array<{ key: TabKey; label: string; icon: string | typeof Users }> = [
-  { key: 'income-overview', label: 'Overview', icon: '⌂' },
-  { key: 'income-add', label: 'Add', icon: '+' },
-  { key: 'income-admin', label: 'Admin', icon: Users },
+const tabs = [
+  { key: 'expenses' as const, label: 'Expenses', icon: ReceiptText },
+  { key: 'income' as const, label: 'Income', icon: CircleDollarSign },
+  { key: 'division' as const, label: 'Division', icon: ChartPie },
 ];
 
 interface BottomNavProps {
   value: TabKey;
-  mode: 'expenses' | 'income';
   onChange: (value: TabKey) => void;
 }
 
-export function BottomNav({ value, mode, onChange }: BottomNavProps) {
-  const tabs = mode === 'income' ? incomeTabs : expenseTabs;
+export function BottomNav({ value, onChange }: BottomNavProps) {
   return (
     <View style={styles.container}>
       {tabs.map((tab) => {
         const selected = value === tab.key;
-        const Icon = typeof tab.icon === 'string' ? null : tab.icon;
+        const Icon = tab.icon;
         return (
-          <Pressable key={tab.key} onPress={() => onChange(tab.key)} style={styles.tab} accessibilityRole="button" accessibilityState={{ selected }}>
-            {Icon ? <Icon size={21} color={selected ? colors.primary : colors.textMuted} /> : <Text style={[styles.icon, selected && styles.selected]}>{typeof tab.icon === 'string' ? tab.icon : ''}</Text>}
+          <Pressable
+            key={tab.key}
+            onPress={() => onChange(tab.key)}
+            style={styles.tab}
+            accessibilityRole="button"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected }}
+          >
+            <Icon size={22} color={selected ? colors.primary : colors.textMuted} />
             <Text style={[styles.label, selected && styles.selected]}>{tab.label}</Text>
           </Pressable>
         );
@@ -61,11 +61,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-  },
-  icon: {
-    color: colors.textMuted,
-    fontSize: 21,
-    fontWeight: '700',
   },
   label: {
     color: colors.textMuted,

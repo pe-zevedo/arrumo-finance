@@ -25,7 +25,7 @@ export function ExpenseRow({ expense, onPress, onPay }: ExpenseRowProps) {
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.iconCircle}>
-        <Text style={styles.icon}>{expense.source === 'email' ? '✉' : expense.source === 'recurring' ? '↻' : '＋'}</Text>
+        <Text style={styles.icon}>{expense.source === 'email' ? '✉' : expense.source === 'recurring' ? '↻' : expense.source === 'bank' ? '€' : '+'}</Text>
       </View>
       <View style={styles.copy}>
         <View style={styles.topLine}>
@@ -38,6 +38,7 @@ export function ExpenseRow({ expense, onPress, onPay }: ExpenseRowProps) {
           </Text>
           <StatusBadge status={status} />
         </View>
+        {expense.category ? <Text style={styles.category}>{expense.category}</Text> : null}
         {canPay ? (
           <View style={styles.actions}>
             <Button
@@ -111,6 +112,16 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colors.textMuted,
     fontSize: 12,
+  },
+  category: {
+    alignSelf: 'flex-start',
+    color: colors.primary,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontSize: 11,
+    fontWeight: '800',
   },
   actions: {
     alignItems: 'flex-end',

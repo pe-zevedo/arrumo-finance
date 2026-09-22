@@ -1,6 +1,6 @@
 export type ExpenseStatus = 'pending' | 'paid' | 'overdue' | 'needs_review';
 export type ExpenseDisplayStatus = ExpenseStatus | 'partial';
-export type ExpenseSource = 'manual' | 'email' | 'recurring';
+export type ExpenseSource = 'manual' | 'email' | 'recurring' | 'bank';
 
 export interface Expense {
   id: string;
@@ -21,6 +21,7 @@ export interface Expense {
   email_subject: string | null;
   sender_email: string | null;
   email_received_at: string | null;
+  bank_transaction_id: string | null;
   paid_at: string | null;
   created_at: string;
   updated_at: string;
@@ -38,6 +39,35 @@ export interface RecurringRule {
   end_month: string | null;
   active: boolean;
   notes: string | null;
+  category: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type IncomeKind = 'salary' | 'extra';
+
+export interface IncomeSource {
+  id: string;
+  user_id: string;
+  name: string;
+  amount_cents: number;
+  currency: string;
+  kind: IncomeKind;
+  pay_day: number | null;
+  expected_date: string | null;
+  active: boolean;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DivisionRule {
+  id: string;
+  user_id: string;
+  label: string;
+  allocation_bps: number;
+  sort_order: number;
+  active: boolean;
   created_at: string;
   updated_at: string;
 }

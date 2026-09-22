@@ -2,14 +2,17 @@
 
 Arrumo is a personal finance organizer for tracking income, expenses, bills, recurring commitments, and financial documents in one place.
 
-This repository began as an independent fork of the church finance application. It has its own app identity and must use its own Supabase and Expo projects. No production data, local credentials, generated reports, or Git history are shared with the original application.
+This is an independent application with its own app identity, Supabase project and Expo project.
 
 ## What is included
 
 - Email/password user accounts through Supabase Auth.
-- Monthly dashboard with confirmed current-month payments, upcoming open bills and overdue debt separated by currency.
-- Searchable bill list and a review queue for uncertain email extraction.
-- Manual one-time bills.
+- Three focused workspaces: Expenses, Income and Division.
+- Searchable expense list with labels and a review queue for uncertain email extraction.
+- One-time expenses and monthly recurring rules, both created from an in-place modal.
+- Salary records with a monthly pay day and dated extra-income records.
+- Current-month expected-income totals by currency.
+- Allocation-rule storage for the Division workspace.
 - Monthly recurring rules with pause, resume and delete controls.
 - Immediate current-month and backlog generation for recurring debt that starts in an earlier month.
 - Fraction-based split payments such as full, 1/2, 1/3 and 1/4.
@@ -18,6 +21,7 @@ This repository began as an independent fork of the church finance application. 
 - Rule-based Portuguese/English extraction for creditor, amount, currency and payment deadline.
 - Duplicate protection for both email imports and recurring months.
 - Encrypted OAuth tokens and Row Level Security.
+- A bank-transaction identity field ready for a future licensed Open Banking provider integration.
 
 ## Architecture
 
@@ -185,7 +189,7 @@ npx expo install --fix
 npx expo-doctor@latest
 ```
 
-Change the placeholder Android package and iOS bundle identifier in `mobile/app.json` before publishing.
+The native identifiers are configured as `com.pezevedo.arrumo`.
 
 The Gmail callback uses the custom scheme `arrumo://`, so use a native development or preview build rather than relying on Expo Go:
 
@@ -202,10 +206,11 @@ npx expo run:ios
 After the app opens:
 
 1. Create an account using a Arrumo password. If signup fails, the app now displays the Supabase error code and an actionable explanation directly on the screen.
-2. Open **Email**.
+2. Open **Expenses** and tap **Scan email**.
 3. Tap **Connect Gmail** and approve read-only access.
 4. Tap **Scan inbox now** for the first import.
-5. Add rent or other fixed payments from **Add → Every month**.
+5. Tap **Add expense** and choose **Every month** for rent or another fixed payment.
+6. Open **Income** to add a salary or a dated extra-income payment.
 
 ## Email behavior
 
@@ -221,13 +226,11 @@ The full email body is processed transiently and is not saved. The database keep
 
 A monthly rule has a creditor, value, currency, due day, first month and payment split. For months that do not contain the selected day, the final calendar day is used. If the first month is earlier than the current month, the app generates each unpaid month as its own bill line so old debt remains visible.
 
-The dashboard separates current-month paid value from open bills:
-
-- **This month** shows confirmed current-month payments.
-- **Upcoming** shows current-month bills that still have unpaid parts.
-- **Overdue** shows older or past-deadline bills that still have unpaid parts.
-
 Split payments are tracked by fractions, not typed payment values. A bill marked as `1/2` has two payment parts. Pressing **Paid 1/2** records the first half; pressing **Paid 2/2** completes it. For recurring debt, payment actions apply to the oldest unpaid line in that recurring series first. Database uniqueness prevents duplicate recurring months if Cron retries. Deleting a rule stops future generation while preserving bills already created.
+
+## Bank integration status
+
+The app does not connect directly to Millennium bcp yet. A personal account connection should use a licensed PSD2 account-information provider and an explicit consent flow; bank credentials must never be collected or stored by Arrumo. The expense schema already reserves idempotent bank transaction IDs so imported card payments can later become labelled expenses without duplicates.
 
 ## Current MVP limitations
 
@@ -245,7 +248,7 @@ Parser and recurring-date tests do not require Supabase:
 npm test
 ```
 
-The current test suite contains 34 cases covering Supabase authentication and Edge Function diagnostics, OAuth-state signing helpers, Gmail body cleanup, sender normalization, attachment handling, PDF text extraction, Portuguese/English billing messages, European/US date and money formats, split-payment allocation, false-positive protection, year rollover, and short calendar months.
+The test suite covers Supabase authentication and Edge Function diagnostics, OAuth-state signing helpers, Gmail body cleanup, sender normalization, attachment handling, PDF text extraction, Portuguese/English billing messages, European/US date and money formats, split-payment allocation, recurring-date behavior, and monthly income projections.
 
 After installing mobile dependencies:
 
