@@ -6,15 +6,7 @@
     "orientation": "portrait",
     "scheme": "arrumo",
     "userInterfaceStyle": "light",
-    "plugins": [
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Allow Arrumo to select Millennium statement screenshots for transaction import."
-        }
-      ],
-      "expo-document-picker"
-    ],
+    "plugins": ["expo-document-picker"],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.pezevedo.arrumo",

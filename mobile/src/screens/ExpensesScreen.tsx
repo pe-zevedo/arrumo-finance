@@ -106,7 +106,7 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
         <Button label="Scan email" onPress={onEmail} variant="secondary" icon={<Mail size={18} color={colors.text} />} style={styles.actionButton} />
       </View>
       <Button
-        label="Import Millennium card"
+        label="Import Millennium XLSX"
         onPress={onBankImport}
         variant="secondary"
         icon={<Landmark size={18} color={colors.text} />}

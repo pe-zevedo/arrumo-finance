@@ -87,8 +87,6 @@ export interface BankImportTransaction {
   category: string;
   amount_cents: number;
   currency: string;
-  reference: string | null;
-  confidence: number;
 }
 
 export interface BankImportResult {

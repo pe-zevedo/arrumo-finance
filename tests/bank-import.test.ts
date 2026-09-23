@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bankExpenseRows, reviewTransactions, validIsoDate } from '../mobile/src/lib/bankImport.ts';
+import { bankExpenseRows, parseMillenniumRows, reviewTransactions, validIsoDate } from '../mobile/src/lib/bankImport.ts';
 import type { BankImportTransaction } from '../mobile/src/types.ts';
 
 const transaction: BankImportTransaction = {
@@ -11,8 +11,6 @@ const transaction: BankImportTransaction = {
   category: 'Supermarket',
   amount_cents: 1234,
   currency: 'EUR',
-  reference: null,
-  confidence: 0.96,
 };
 
 test('prepares detected bank transactions for review', () => {
@@ -58,4 +56,26 @@ test('does not build expense rows with a zero value', () => {
   const reviewed = reviewTransactions([transaction]);
   reviewed[0]!.amountInput = '0';
   assert.deepEqual(bankExpenseRows('user-1', reviewed, () => 0), []);
+});
+
+test('parses Millennium movements locally and ignores credits', () => {
+  const rows = [
+    ['Saldos e movimentos'],
+    ['Moeda base:', null, 'EUR'],
+    ['Data de:', null, '01-09-2026'],
+    ['Data ate:', null, '30-09-2026'],
+    ['Data lancamento', 'Data valor', 'Descricao', 'Montante', 'Tipo', 'Saldo'],
+    ['21-09-2026', '21-09-2026', 'COMPRA PINGO DOCE 1234', -12.34, 'Debito', 100],
+    ['21-09-2026', '21-09-2026', 'TRANSFERENCIA RECEBIDA', 50, 'Credito', 150],
+    ['20-09-2026', '20-09-2026', 'DD SMAS DE ALMADA 95532317958 PT47119171', -43.05, 'Debito', 106.95],
+  ];
+
+  const parsed = parseMillenniumRows(rows, 'MOVS.xlsx');
+  assert.equal(parsed.periodStart, '2026-09-01');
+  assert.equal(parsed.periodEnd, '2026-09-30');
+  assert.equal(parsed.transactions.length, 2);
+  assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents }) => ({ merchant, category, amount_cents })), [
+    { merchant: 'Pingo Doce', category: 'Supermarket', amount_cents: 1234 },
+    { merchant: 'SMAS de Almada', category: 'Utilities', amount_cents: 4305 },
+  ]);
 });
