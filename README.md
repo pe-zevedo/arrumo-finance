@@ -21,7 +21,9 @@ This is an independent application with its own app identity, Supabase project a
 - Rule-based Portuguese/English extraction for creditor, amount, currency and payment deadline.
 - Duplicate protection for both email imports and recurring months.
 - Encrypted OAuth tokens and Row Level Security.
-- A bank-transaction identity field ready for a future licensed Open Banking provider integration.
+- Millennium card imports from screenshots, PDF, CSV, XLS or XLSX statements.
+- AI-assisted seller and category detection with an editable review step.
+- Duplicate-safe bank imports stored as paid expenses.
 
 ## Architecture
 
@@ -40,6 +42,17 @@ Supabase Postgres + RLS
     ▲
     │
 Expo React Native mobile application
+
+Millennium screenshot or statement
+    │  transient file input
+    ▼
+Supabase Edge Function: bank-statement-parse
+    │  OpenAI Responses API + Structured Outputs
+    ├── detect purchase date / seller / value
+    ├── propose an expense category
+    └── return editable review rows
+    ▼
+Confirmed paid expenses + duplicate-safe transaction IDs
 ```
 
 Continuous inbox work belongs on the backend rather than inside the phone. Mobile operating systems can suspend an app, while the scheduled backend continues scanning even when the app is closed. Recurring bill rows for the current month and any backlog are created immediately when a monthly rule is saved, with the backend generator handling future scheduled runs.
@@ -124,6 +137,12 @@ supabase secrets set \
   CRON_SECRET="YOUR_RANDOM_CRON_SECRET"
 ```
 
+Millennium statement extraction also requires an OpenAI API key stored only in Supabase:
+
+```bash
+supabase secrets set OPENAI_API_KEY="YOUR_OPENAI_API_KEY"
+```
+
 Deploy the functions:
 
 ```bash
@@ -132,6 +151,7 @@ supabase functions deploy gmail-auth-callback --no-verify-jwt
 supabase functions deploy gmail-sync --no-verify-jwt
 supabase functions deploy gmail-disconnect --no-verify-jwt
 supabase functions deploy recurring-generate --no-verify-jwt
+supabase functions deploy bank-statement-parse --no-verify-jwt
 ```
 
 The functions use `verify_jwt = false` at the platform layer because two endpoints also receive Google or Cron requests. Each protected route performs its own user-session or shared-secret validation inside the handler.
@@ -211,6 +231,7 @@ After the app opens:
 4. Tap **Scan inbox now** for the first import.
 5. Tap **Add expense** and choose **Every month** for rent or another fixed payment.
 6. Open **Income** to add a salary or a dated extra-income payment.
+7. In **Expenses**, tap **Import Millennium card** to select screenshots or a card statement, review the detected seller/category/date/value, and save the selected transactions.
 
 ## Email behavior
 
@@ -228,9 +249,11 @@ A monthly rule has a creditor, value, currency, due day, first month and payment
 
 Split payments are tracked by fractions, not typed payment values. A bill marked as `1/2` has two payment parts. Pressing **Paid 1/2** records the first half; pressing **Paid 2/2** completes it. For recurring debt, payment actions apply to the oldest unpaid line in that recurring series first. Database uniqueness prevents duplicate recurring months if Cron retries. Deleting a rule stops future generation while preserving bills already created.
 
-## Bank integration status
+## Millennium import behavior
 
-The app does not connect directly to Millennium bcp yet. A personal account connection should use a licensed PSD2 account-information provider and an explicit consent flow; bank credentials must never be collected or stored by Arrumo. The expense schema already reserves idempotent bank transaction IDs so imported card payments can later become labelled expenses without duplicates.
+Arrumo does not collect or store Millennium credentials. The user selects up to eight card screenshots or one PDF, CSV, XLS or XLSX statement. The backend sends the file transiently to the OpenAI Responses API, requests schema-constrained transaction data, and returns a review list. Nothing is saved until the user confirms it.
+
+Confirmed rows are saved as paid bank expenses with the detected seller, date, value and category. A per-user transaction fingerprint prevents an identical statement from creating duplicate expenses. Direct account synchronization remains a separate future option that would require a licensed PSD2 provider and explicit bank consent.
 
 ## Current MVP limitations
 
@@ -239,6 +262,7 @@ The app does not connect directly to Millennium bcp yet. A personal account conn
 - Small text-based PDF attachments are parsed when the email body is not clear enough. Image-only/scanned invoices are not parsed without OCR.
 - The parser is deterministic and does not invent missing data. New sender-specific rules can be added in `email-parser.ts`.
 - Store release signing, Google restricted-scope verification/security assessment, privacy policy and app-store metadata are deployment tasks, not embedded credentials.
+- The Millennium importer requires `OPENAI_API_KEY` in the Arrumo Supabase project and incurs normal OpenAI API usage charges.
 
 ## Tests
 

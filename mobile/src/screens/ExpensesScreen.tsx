@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import Mail from 'lucide-react-native/icons/mail';
+import Landmark from 'lucide-react-native/icons/landmark';
 import Plus from 'lucide-react-native/icons/plus';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
@@ -20,10 +21,11 @@ interface ExpensesScreenProps {
   refreshSignal: number;
   onSelectExpense: (expense: Expense) => void;
   onAdd: () => void;
+  onBankImport: () => void;
   onEmail: () => void;
 }
 
-export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onEmail }: ExpensesScreenProps) {
+export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankImport, onEmail }: ExpensesScreenProps) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
@@ -103,6 +105,12 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onEmail 
         <Button label="Add expense" onPress={onAdd} icon={<Plus size={18} color="#FFFFFF" />} style={styles.actionButton} />
         <Button label="Scan email" onPress={onEmail} variant="secondary" icon={<Mail size={18} color={colors.text} />} style={styles.actionButton} />
       </View>
+      <Button
+        label="Import Millennium card"
+        onPress={onBankImport}
+        variant="secondary"
+        icon={<Landmark size={18} color={colors.text} />}
+      />
       <Field label="Search" value={search} onChangeText={setSearch} placeholder="Company, label, subject or note" />
       <SegmentedControl
         value={filter}

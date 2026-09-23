@@ -97,6 +97,7 @@ function isMissingConfiguration(message: string, code: string | null): boolean {
     lower.includes('missing supabase_service_role_key') ||
     lower.includes('missing supabase_secret_keys') ||
     lower.includes('missing supabase_url') ||
+    lower.includes('missing openai_api_key') ||
     lower.includes('token_encryption_key') ||
     lower.includes('google oauth environment is incomplete')
     || lower.includes('missing microsoft oauth secrets')
@@ -192,7 +193,9 @@ export async function describeFunctionError(
   }
 
   if (isMissingConfiguration(backendMessage, code)) {
-    const configurationMessage = `The Edge Function is deployed, but one or more Gmail OAuth secrets are missing. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY and OAUTH_STATE_SECRET in Supabase Edge Function secrets, then retry. Supabase applies secret changes immediately; redeploy only when installing updated function code or changing JWT verification. CRON_SECRET is additionally required for scheduled scans. Backend response: ${backendMessage}`;
+    const configurationMessage = context.functionName === 'bank-statement-parse'
+      ? `The Millennium parser is deployed, but OPENAI_API_KEY is missing from this Arrumo project's Edge Function secrets. Add it in Supabase and retry. Backend response: ${backendMessage}`
+      : `The Edge Function is deployed, but one or more Gmail OAuth secrets are missing. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, TOKEN_ENCRYPTION_KEY and OAUTH_STATE_SECRET in Supabase Edge Function secrets, then retry. Supabase applies secret changes immediately; redeploy only when installing updated function code or changing JWT verification. CRON_SECRET is additionally required for scheduled scans. Backend response: ${backendMessage}`;
     return {
       title: `${backendLabel} backend is not configured`,
       message: appendDiagnostic(configurationMessage, status, requestId),

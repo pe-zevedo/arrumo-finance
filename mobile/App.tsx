@@ -5,6 +5,7 @@ import { BottomNav, type TabKey } from './src/components/BottomNav';
 import { ExpenseEditorModal } from './src/components/ExpenseEditorModal';
 import { supabase } from './src/lib/supabase';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
+import { BankImportScreen } from './src/screens/BankImportScreen';
 import { EmailScreen } from './src/screens/EmailScreen';
 import { ExpensesScreen } from './src/screens/ExpensesScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -47,6 +48,7 @@ function FinanceApp({ session }: { session: Session }) {
   const [tab, setTab] = useState<TabKey>('expenses');
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [addExpenseOpen, setAddExpenseOpen] = useState(false);
+  const [bankImportOpen, setBankImportOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
   const [refreshSignal, setRefreshSignal] = useState(0);
 
@@ -63,6 +65,7 @@ function FinanceApp({ session }: { session: Session }) {
             refreshSignal={refreshSignal}
             onSelectExpense={setSelectedExpense}
             onAdd={() => setAddExpenseOpen(true)}
+            onBankImport={() => setBankImportOpen(true)}
             onEmail={() => setEmailOpen(true)}
           />
         ) : null}
@@ -87,6 +90,16 @@ function FinanceApp({ session }: { session: Session }) {
         <Modal visible={emailOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setEmailOpen(false)}>
           <SafeAreaView style={styles.modalArea}>
             <EmailScreen onDataChanged={notifyChanged} onClose={() => setEmailOpen(false)} />
+          </SafeAreaView>
+        </Modal>
+
+        <Modal visible={bankImportOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setBankImportOpen(false)}>
+          <SafeAreaView style={styles.modalArea}>
+            <BankImportScreen
+              userId={session.user.id}
+              onClose={() => setBankImportOpen(false)}
+              onImported={notifyChanged}
+            />
           </SafeAreaView>
         </Modal>
 

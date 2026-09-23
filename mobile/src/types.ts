@@ -78,3 +78,22 @@ export interface GmailConnectionStatus {
   last_sync_at: string | null;
   last_sync_error: string | null;
 }
+
+export interface BankImportTransaction {
+  bank_transaction_id: string;
+  transaction_date: string;
+  merchant: string;
+  raw_description: string;
+  category: string;
+  amount_cents: number;
+  currency: string;
+  reference: string | null;
+  confidence: number;
+}
+
+export interface BankImportResult {
+  statementName: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  transactions: BankImportTransaction[];
+}

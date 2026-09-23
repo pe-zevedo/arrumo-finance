@@ -14,3 +14,6 @@ verify_jwt = false
 
 [functions.recurring-generate]
 verify_jwt = false
+
+[functions.bank-statement-parse]
+verify_jwt = false
