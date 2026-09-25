@@ -71,6 +71,7 @@ test('parses Millennium movements locally and ignores credits', () => {
   ];
 
   const parsed = parseMillenniumRows(rows, 'MOVS.xlsx');
+  assert.equal(parsed.statementType, 'account');
   assert.equal(parsed.periodStart, '2026-09-01');
   assert.equal(parsed.periodEnd, '2026-09-30');
   assert.equal(parsed.transactions.length, 2);
@@ -78,4 +79,35 @@ test('parses Millennium movements locally and ignores credits', () => {
     { merchant: 'Pingo Doce', category: 'Supermarket', amount_cents: 1234 },
     { merchant: 'SMAS de Almada', category: 'Utilities', amount_cents: 4305 },
   ]);
+});
+
+test('parses credit-card purchases and excludes refunds and repayments', () => {
+  const rows = [
+    ['Saldos e movimentos'],
+    ['Moeda base:', null, '-'],
+    ['Data de:', null, '01-09-2026'],
+    ['Data ate:', null, '30-09-2026'],
+    ['Data de lancamento', 'Data valor', 'Descricao', 'Rede', 'Montante'],
+    ['01-09-2026', '02-09-2026', 'COMPRA 9120 OPENAI CHATGPT SUBSCR DUBLIN', 'Visa', 20],
+    ['02-09-2026', '03-09-2026', 'CUSTO DE SERVICO INTERNACIONAL', '-', 1.2],
+    ['03-09-2026', '03-09-2026', 'CRED 9120 AIRBNB', 'Visa', -10],
+    ['04-09-2026', '04-09-2026', 'PAGAMENTO CARTAO CREDITO', '-', -100],
+  ];
+
+  const parsed = parseMillenniumRows(rows, 'CARD.xlsx');
+  assert.equal(parsed.statementType, 'credit_card');
+  assert.equal(parsed.transactions.length, 2);
+  assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents }) => ({ merchant, category, amount_cents })), [
+    { merchant: 'OpenAI', category: 'Subscriptions', amount_cents: 2000 },
+    { merchant: 'Millennium BCP', category: 'Bank fees', amount_cents: 120 },
+  ]);
+});
+
+test('grouped credit-card repayments are excluded by default', () => {
+  const reviewed = reviewTransactions([{
+    ...transaction,
+    merchant: 'Millennium credit card',
+    category: 'Credit card payment',
+  }]);
+  assert.equal(reviewed[0]?.included, false);
 });

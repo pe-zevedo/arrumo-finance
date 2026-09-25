@@ -14,9 +14,12 @@ interface MerchantSuggestion {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const merchantRules: Array<{ terms: string[]; merchant: string; category: string }> = [
+  { terms: ['OPENAI CHATGPT', 'OPENAI OPE'], merchant: 'OpenAI', category: 'Subscriptions' },
   { terms: ['PINGO DOCE'], merchant: 'Pingo Doce', category: 'Supermarket' },
-  { terms: ['CONTINENTE', 'MODELO CONTINENTE'], merchant: 'Continente', category: 'Supermarket' },
+  { terms: ['CONTINENTE', 'MODELO CONTINENTE', 'CONTBOM DIA'], merchant: 'Continente', category: 'Supermarket' },
   { terms: ['MERCADONA'], merchant: 'Mercadona', category: 'Supermarket' },
+  { terms: ['RIZBAN MINI MERC'], merchant: 'Rizban Mini Mercado', category: 'Supermarket' },
+  { terms: ['MARKET VIA'], merchant: 'Market Via Laietana', category: 'Supermarket' },
   { terms: ['INTERMARCHE'], merchant: 'Intermarche', category: 'Supermarket' },
   { terms: ['MINIPRECO', 'MINI PRECO'], merchant: 'Minipreco', category: 'Supermarket' },
   { terms: ['AUCHAN'], merchant: 'Auchan', category: 'Supermarket' },
@@ -26,17 +29,32 @@ const merchantRules: Array<{ terms: string[]; merchant: string; category: string
   { terms: ['BOLT FOOD'], merchant: 'Bolt Food', category: 'Restaurant' },
   { terms: ['GLOVO'], merchant: 'Glovo', category: 'Restaurant' },
   { terms: ['MCDONALD'], merchant: "McDonald's", category: 'Restaurant' },
-  { terms: ['BURGER KING'], merchant: 'Burger King', category: 'Restaurant' },
+  { terms: ['BURGER KING', 'BK14495'], merchant: 'Burger King', category: 'Restaurant' },
+  { terms: ['STARBUCKS'], merchant: 'Starbucks', category: 'Restaurant' },
+  { terms: ['CHURRARIA'], merchant: 'Churraria', category: 'Restaurant' },
+  { terms: ['PAW REST', 'PORTAVENTURA RESTAURANTS'], merchant: 'PortAventura Restaurants', category: 'Restaurant' },
+  { terms: ['DOPPIO', 'IL CAFFE'], merchant: 'Restaurant', category: 'Restaurant' },
   { terms: ['ZARA'], merchant: 'Zara', category: 'Shopping' },
   { terms: ['PRIMARK'], merchant: 'Primark', category: 'Shopping' },
   { terms: ['LEFTIES'], merchant: 'Lefties', category: 'Shopping' },
   { terms: ['DECATHLON'], merchant: 'Decathlon', category: 'Shopping' },
+  { terms: ['TEMUCOM'], merchant: 'Temu', category: 'Shopping' },
+  { terms: ['WWWAMAZON', 'AMZNMKTPLACE'], merchant: 'Amazon', category: 'Shopping' },
+  { terms: ['LEROY MERLIN'], merchant: 'Leroy Merlin', category: 'Home' },
+  { terms: ['360IMPRIMIR'], merchant: '360imprimir', category: 'Shopping' },
+  { terms: ['SOUVENIRS'], merchant: 'Souvenirs', category: 'Shopping' },
+  { terms: ['TRENDY CLOSET'], merchant: 'Trendy Closet', category: 'Shopping' },
+  { terms: ['AELIA AEROP'], merchant: 'Aelia Airport', category: 'Shopping' },
+  { terms: ['PORT AVENTURA TIENDAS'], merchant: 'PortAventura Shops', category: 'Shopping' },
+  { terms: ['THOMANN'], merchant: 'Thomann', category: 'Shopping' },
+  { terms: ['FEIRA DOS TECIDOS'], merchant: 'Feira dos Tecidos', category: 'Shopping' },
   { terms: ['TIENDANIMAL'], merchant: 'Tiendanimal', category: 'Pet' },
   { terms: ['PETNESS'], merchant: 'Petness', category: 'Pet' },
   { terms: ['ZOOPLUS'], merchant: 'Zooplus', category: 'Pet' },
   { terms: ['NETFLIX'], merchant: 'Netflix', category: 'Subscriptions' },
   { terms: ['SPOTIFY'], merchant: 'Spotify', category: 'Subscriptions' },
   { terms: ['DISNEY PLUS', 'DISNEY+'], merchant: 'Disney+', category: 'Subscriptions' },
+  { terms: ['FARMACIA ONILDA'], merchant: 'Farmacia Onilda', category: 'Health' },
   { terms: ['FARMACIA'], merchant: 'Pharmacy', category: 'Health' },
   { terms: ['SMAS DE ALMADA'], merchant: 'SMAS de Almada', category: 'Utilities' },
   { terms: ['VODAFONE'], merchant: 'Vodafone', category: 'Utilities' },
@@ -44,10 +62,23 @@ const merchantRules: Array<{ terms: string[]; merchant: string; category: string
   { terms: ['NOS COMUNIC'], merchant: 'NOS', category: 'Utilities' },
   { terms: ['EDP'], merchant: 'EDP', category: 'Utilities' },
   { terms: ['BANCO CREDIBOM'], merchant: 'Banco Credibom', category: 'Loan payment' },
+  { terms: ['AIRBNB'], merchant: 'Airbnb', category: 'Travel' },
+  { terms: ['VIATOR'], merchant: 'Viator', category: 'Travel' },
+  { terms: ['HOTEL'], merchant: 'Hotel', category: 'Travel' },
+  { terms: ['SERVICIOS VENDING'], merchant: 'Vending', category: 'Restaurant' },
+  { terms: ['REST IMPERIO'], merchant: 'Restaurante Imperio', category: 'Restaurant' },
   { terms: ['UBER'], merchant: 'Uber', category: 'Transport' },
   { terms: ['BOLT'], merchant: 'Bolt', category: 'Transport' },
   { terms: ['TRANSTEJO'], merchant: 'Transtejo', category: 'Transport' },
   { terms: ['CARRIS'], merchant: 'Carris', category: 'Transport' },
+  { terms: ['RADIPECAS'], merchant: 'Radipecas', category: 'Transport' },
+  { terms: ['METRO BARCELONA'], merchant: 'Metro Barcelona', category: 'Transport' },
+  { terms: ['EST SERVICO', 'POSTO AB'], merchant: 'Fuel station', category: 'Transport' },
+  { terms: ['REVOLUT'], merchant: 'Revolut', category: 'Transfer' },
+  { terms: ['MICROSOFT'], merchant: 'Microsoft', category: 'Subscriptions' },
+  { terms: ['TENSORDOCK'], merchant: 'TensorDock', category: 'Software' },
+  { terms: ['RUNPOD'], merchant: 'Runpod', category: 'Software' },
+  { terms: ['APPLE COM BILL', 'ITUNES COM'], merchant: 'Apple', category: 'Subscriptions' },
 ];
 
 export function parseMillenniumWorkbook(base64: string, fileName: string): BankImportResult {
@@ -73,15 +104,16 @@ export function parseMillenniumWorkbook(base64: string, fileName: string): BankI
 }
 
 export function parseMillenniumRows(rows: unknown[][], fileName: string): BankImportResult {
-  const headerIndex = rows.findIndex(isMovementHeader);
+  const headerIndex = rows.findIndex((row) => isAccountMovementHeader(row) || isCreditCardMovementHeader(row));
   if (headerIndex < 0) throw new Error('No Millennium movement table was found.');
-  return parseMovementRows(rows, headerIndex, fileName);
+  const statementType = isCreditCardMovementHeader(rows[headerIndex]!) ? 'credit_card' : 'account';
+  return parseMovementRows(rows, headerIndex, fileName, statementType);
 }
 
 export function reviewTransactions(transactions: BankImportTransaction[]): ReviewedBankTransaction[] {
   return transactions.map((transaction) => ({
     ...transaction,
-    included: true,
+    included: transaction.category !== 'Credit card payment',
     amountInput: (transaction.amount_cents / 100).toFixed(2).replace('.', ','),
   }));
 }
@@ -126,26 +158,36 @@ export function bankExpenseRows(
     }));
 }
 
-function parseMovementRows(rows: unknown[][], headerIndex: number, fileName: string): BankImportResult {
+function parseMovementRows(
+  rows: unknown[][],
+  headerIndex: number,
+  fileName: string,
+  statementType: BankImportResult['statementType'],
+): BankImportResult {
   const currency = metadataValue(rows, 'moeda base')?.toString().toUpperCase().match(/[A-Z]{3}/)?.[0] ?? 'EUR';
   const periodStart = parseWorkbookDate(metadataValue(rows, 'data de'));
   const periodEnd = parseWorkbookDate(metadataValue(rows, 'data at'));
   const accountId = cleanText(rows.find((row) => normalized(row[0]).startsWith('extrato da conta'))?.[2]);
   const occurrences = new Map<string, number>();
   const transactions: BankImportTransaction[] = [];
+  const amountColumn = statementType === 'credit_card' ? 4 : 3;
 
   for (const row of rows.slice(headerIndex + 1)) {
-    const amount = parseAmount(row[3]);
+    const amount = parseAmount(row[amountColumn]);
     const transactionDate = parseWorkbookDate(row[0]);
     const description = cleanText(row[2]);
-    if (amount === null || amount >= 0 || !transactionDate || !description) continue;
+    if (amount === null) continue;
+    const isExpense = statementType === 'credit_card' ? amount > 0 : amount < 0;
+    if (!isExpense || !transactionDate || !description) continue;
 
     const valueDate = parseWorkbookDate(row[1]) ?? transactionDate;
     const amountCents = Math.round(Math.abs(amount) * 100);
     if (amountCents <= 0) continue;
 
     const suggestion = suggestMerchant(description);
-    const signature = [accountId, transactionDate, valueDate, amountCents, currency, normalized(description)].join('|');
+    const identityParts = [accountId, transactionDate, valueDate, amountCents, currency, normalized(description)];
+    if (statementType === 'credit_card') identityParts.unshift(statementType);
+    const signature = identityParts.join('|');
     const occurrence = (occurrences.get(signature) ?? 0) + 1;
     occurrences.set(signature, occurrence);
     transactions.push({
@@ -161,19 +203,29 @@ function parseMovementRows(rows: unknown[][], headerIndex: number, fileName: str
 
   return {
     statementName: cleanText(fileName) || 'Millennium account movements',
+    statementType,
     periodStart,
     periodEnd,
     transactions,
   };
 }
 
-function isMovementHeader(row: unknown[]): boolean {
+function isAccountMovementHeader(row: unknown[]): boolean {
   const cells = row.slice(0, 6).map(normalized);
   return cells[0]?.startsWith('data lan') === true
     && cells[1]?.startsWith('data valor') === true
     && cells[2]?.startsWith('descr') === true
     && cells[3] === 'montante'
     && cells[4] === 'tipo';
+}
+
+function isCreditCardMovementHeader(row: unknown[]): boolean {
+  const cells = row.slice(0, 5).map(normalized);
+  return cells[0]?.startsWith('data de lan') === true
+    && cells[1]?.startsWith('data valor') === true
+    && cells[2]?.startsWith('descr') === true
+    && cells[3] === 'rede'
+    && cells[4] === 'montante';
 }
 
 function metadataValue(rows: unknown[][], label: string): unknown {
@@ -190,8 +242,11 @@ function suggestMerchant(description: string): MerchantSuggestion {
   if (search.startsWith('COM MAN CONTA') || search.includes('COMISSAO')) {
     return { merchant: 'Millennium BCP', category: 'Bank fees' };
   }
-  if (search.startsWith('IMPOSTO SELO')) {
+  if (search.startsWith('IMPOSTO SELO') || search.startsWith('IMPOSTO DO SELO')) {
     return { merchant: 'Autoridade Tributaria', category: 'Taxes' };
+  }
+  if (search.startsWith('CUSTO DE SERVICO') || search.startsWith('TAXAS POSTOS')) {
+    return { merchant: 'Millennium BCP', category: 'Bank fees' };
   }
 
   for (const rule of merchantRules) {
@@ -211,6 +266,7 @@ function suggestMerchant(description: string): MerchantSuggestion {
   }
 
   const merchant = cleanMerchant(description
+    .replace(/^COMPRA\s+\d{4}\s+/i, '')
     .replace(/^(COMPRA|PAGAMENTO|PAG|LEVANTAMENTO)\s+/i, '')
     .replace(/\s{2,}.+$/, ''));
   return { merchant: titleCase(merchant) || description, category: 'Other' };

@@ -21,7 +21,7 @@ This is an independent application with its own app identity, Supabase project a
 - Rule-based Portuguese/English extraction for creditor, amount, currency and payment deadline.
 - Duplicate protection for both email imports and recurring months.
 - Encrypted OAuth tokens and Row Level Security.
-- Free, on-device Millennium account-movement imports from XLSX exports.
+- Free, on-device Millennium account and credit-card imports from XLSX exports.
 - Rule-based seller and category suggestions with an editable review step.
 - Duplicate-safe bank imports stored as paid expenses.
 
@@ -43,9 +43,10 @@ Supabase Postgres + RLS
     │
 Expo React Native mobile application
 
-Millennium Saldos e movimentos XLSX
+Millennium account or credit-card Saldos e movimentos XLSX
     │  local workbook parser
-    ├── keep debit movements and ignore credits
+    ├── keep account debits or individual card purchases
+    ├── ignore credits, refunds and card repayments
     ├── detect date / seller / value
     └── suggest an editable category
     ▼
@@ -221,7 +222,7 @@ After the app opens:
 4. Tap **Scan inbox now** for the first import.
 5. Tap **Add expense** and choose **Every month** for rent or another fixed payment.
 6. Open **Income** to add a salary or a dated extra-income payment.
-7. In **Expenses**, tap **Import Millennium XLSX** to select a **Saldos e movimentos** export, review the suggested seller/category/date/value, and save the selected debit movements.
+7. In **Expenses**, tap **Import Millennium XLSX** to select an account or credit-card **Saldos e movimentos** export, review the suggested seller/category/date/value, and save the selected expenses.
 
 ## Email behavior
 
@@ -241,9 +242,9 @@ Split payments are tracked by fractions, not typed payment values. A bill marked
 
 ## Millennium import behavior
 
-Arrumo does not collect or store Millennium credentials. The user exports **Saldos e movimentos** from Millennium as XLSX and selects that file in the app. Arrumo reads it locally on the phone, ignores credits, and presents every debit for review. The workbook is never uploaded or stored, and the import does not use a paid AI service.
+Arrumo does not collect or store Millennium credentials. The user exports account or credit-card **Saldos e movimentos** from Millennium as XLSX and selects that file in the app. Arrumo reads it locally on the phone. Account exports contribute debit movements; credit-card exports contribute individual purchases and fees while refunds and repayments are ignored. The workbook is never uploaded or stored, and the import does not use a paid AI service.
 
-Confirmed rows are saved as paid bank expenses with the suggested seller, date, value and category. A per-user transaction fingerprint prevents overlapping exports from creating duplicate expenses. The account-movements export represents a credit-card payment as one total, so it cannot identify the individual card purchases inside that payment. Direct account synchronization remains a separate future option that would require a licensed PSD2 provider and explicit bank consent.
+Confirmed rows are saved as paid bank expenses with the suggested seller, date, value and category. A per-user transaction fingerprint prevents overlapping exports from creating duplicate expenses. Grouped credit-card repayments from an account export are excluded by default when reviewing, because the credit-card export provides the individual purchases. They can still be enabled manually when only the account export is being used. Direct account synchronization remains a separate future option that would require a licensed PSD2 provider and explicit bank consent.
 
 ## Current MVP limitations
 
@@ -252,7 +253,7 @@ Confirmed rows are saved as paid bank expenses with the suggested seller, date, 
 - Small text-based PDF attachments are parsed when the email body is not clear enough. Image-only/scanned invoices are not parsed without OCR.
 - The parser is deterministic and does not invent missing data. New sender-specific rules can be added in `email-parser.ts`.
 - Store release signing, Google restricted-scope verification/security assessment, privacy policy and app-store metadata are deployment tasks, not embedded credentials.
-- Individual credit-card sellers are available only when the selected bank export lists the individual card transactions.
+- Account and credit-card exports can overlap through the grouped card repayment, so use the credit-card export for the individual card expenses and exclude the grouped repayment from the account review.
 
 ## Tests
 

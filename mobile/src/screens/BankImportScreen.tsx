@@ -113,7 +113,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
   return (
     <Screen
       title="Millennium movements"
-      subtitle="Upload the XLSX exported from Saldos e movimentos, then review each debit before saving."
+      subtitle="Upload an account or credit-card XLSX from Saldos e movimentos, then review each expense."
       right={<Button label="Close" onPress={onClose} variant="ghost" />}
     >
       {!result ? (
@@ -125,8 +125,8 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
             loading={loading}
             icon={<FileSpreadsheet size={18} color="#FFFFFF" />}
           />
-          <Text style={styles.hint}>Arrumo reads the file on your phone. Credits are ignored, and no bank file is uploaded or stored.</Text>
-          <Text style={styles.warning}>A credit-card payment appears in this export as one total. Individual card purchases require a card statement that lists those transactions.</Text>
+          <Text style={styles.hint}>Arrumo reads the file on your phone. No bank file is uploaded or stored.</Text>
+          <Text style={styles.warning}>Account exports import debits. Credit-card exports import individual purchases and fees while ignoring refunds and repayments.</Text>
         </Card>
       ) : (
         <>
@@ -135,7 +135,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
             {result.periodStart || result.periodEnd ? (
               <Text style={styles.meta}>{result.periodStart ?? 'Unknown'} to {result.periodEnd ?? 'Unknown'}</Text>
             ) : null}
-            <Text style={styles.meta}>{transactions.length} debits found · {includedCount} selected</Text>
+            <Text style={styles.meta}>{result.statementType === 'credit_card' ? 'Credit card' : 'Account'} · {transactions.length} expenses found · {includedCount} selected</Text>
           </Card>
 
           {transactions.length ? transactions.map((transaction, index) => (

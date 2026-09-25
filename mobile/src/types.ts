@@ -91,6 +91,7 @@ export interface BankImportTransaction {
 
 export interface BankImportResult {
   statementName: string | null;
+  statementType: 'account' | 'credit_card';
   periodStart: string | null;
   periodEnd: string | null;
   transactions: BankImportTransaction[];
