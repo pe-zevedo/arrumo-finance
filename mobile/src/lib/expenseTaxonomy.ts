@@ -55,11 +55,18 @@ export const EXPENSE_CATEGORIES: ExpenseCategoryDefinition[] = [
   },
 ];
 
-const aliasIndex = new Map<string, ResolvedExpenseTaxonomy>();
+const canonicalIndex = new Map<string, ResolvedExpenseTaxonomy>();
+const legacyAliasIndex = new Map<string, ResolvedExpenseTaxonomy>();
 for (const category of EXPENSE_CATEGORIES) {
   for (const subcategory of category.subcategories) {
-    for (const alias of [subcategory.label, ...subcategory.aliases]) {
-      aliasIndex.set(normalizeTaxonomyLabel(alias), {
+    const resolved = {
+      category: category.label,
+      subcategory: subcategory.label,
+      configured: true,
+    };
+    canonicalIndex.set(normalizeTaxonomyLabel(subcategory.label), resolved);
+    for (const alias of subcategory.aliases) {
+      legacyAliasIndex.set(normalizeTaxonomyLabel(alias), {
         category: category.label,
         subcategory: subcategory.label,
         configured: true,
@@ -73,10 +80,11 @@ export function resolveExpenseTaxonomy(
   customSubcategories: CustomExpenseSubcategory[] = [],
 ): ResolvedExpenseTaxonomy {
   const trimmed = value?.trim() ?? '';
-  const configured = aliasIndex.get(normalizeTaxonomyLabel(trimmed));
-  if (configured) return configured;
+  const normalized = normalizeTaxonomyLabel(trimmed);
+  const canonical = canonicalIndex.get(normalized);
+  if (canonical) return canonical;
   const custom = customSubcategories.find(
-    (subcategory) => normalizeTaxonomyLabel(subcategory.name) === normalizeTaxonomyLabel(trimmed),
+    (subcategory) => normalizeTaxonomyLabel(subcategory.name) === normalized,
   );
   if (custom) {
     return {
@@ -85,6 +93,8 @@ export function resolveExpenseTaxonomy(
       configured: true,
     };
   }
+  const legacyAlias = legacyAliasIndex.get(normalized);
+  if (legacyAlias) return legacyAlias;
   return {
     category: 'Other',
     subcategory: trimmed || 'Uncategorized',

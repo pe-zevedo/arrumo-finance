@@ -36,3 +36,13 @@ test('custom subcategories are added to their selected parent category', () => {
     configured: true,
   });
 });
+
+test('an explicitly created custom subcategory overrides an old import alias', () => {
+  const custom = [{ id: 'two', parent_category: 'Necessidades Básicas' as const, name: 'Home' }];
+  assert.deepEqual(resolveExpenseTaxonomy('Home', custom), {
+    category: 'Necessidades Básicas',
+    subcategory: 'Home',
+    configured: true,
+  });
+  assert.equal(resolveExpenseTaxonomy('Home').subcategory, 'Reformas');
+});

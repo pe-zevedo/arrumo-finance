@@ -48,7 +48,7 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedSubcategory, setExpandedSubcategory] = useState<string | null>(null);
-  const { customSubcategories } = useExpenseSubcategories();
+  const { customSubcategories } = useExpenseSubcategories(refreshSignal);
 
   const load = useCallback(async (pullToRefresh = false) => {
     pullToRefresh ? setRefreshing(true) : setLoading(true);

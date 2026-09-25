@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import type { CustomExpenseSubcategory } from './expenseTaxonomy';
 
-export function useExpenseSubcategories() {
+export function useExpenseSubcategories(refreshSignal?: number) {
   const [customSubcategories, setCustomSubcategories] = useState<CustomExpenseSubcategory[]>([]);
 
   const load = useCallback(async () => {
@@ -15,7 +15,7 @@ export function useExpenseSubcategories() {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshSignal]);
 
   const addCustomSubcategory = useCallback((subcategory: CustomExpenseSubcategory) => {
     setCustomSubcategories((current) => {
