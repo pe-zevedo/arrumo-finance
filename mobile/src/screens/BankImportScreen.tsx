@@ -10,7 +10,7 @@ import { Screen } from '../components/Screen';
 import { SubcategorySelect } from '../components/SubcategorySelect';
 import {
   bankExpenseRows,
-  parseMillenniumWorkbook,
+  parseBankWorkbook,
   reviewTransactions,
   validIsoDate,
   type ReviewedBankTransaction,
@@ -27,7 +27,7 @@ interface BankImportScreenProps {
   onImported: () => void;
 }
 
-const millenniumXlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const bankXlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 export function BankImportScreen({ userId, onClose, onImported }: BankImportScreenProps) {
   const [loading, setLoading] = useState(false);
@@ -44,7 +44,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
 
   async function chooseStatement() {
     const picked = await DocumentPicker.getDocumentAsync({
-      type: [millenniumXlsxType, 'application/octet-stream'],
+      type: [bankXlsxType, 'application/octet-stream'],
       copyToCacheDirectory: true,
       multiple: false,
       base64: true,
@@ -53,23 +53,23 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
     const asset = picked.assets[0];
     if (!asset) return;
     if (!asset.name.toLowerCase().endsWith('.xlsx')) {
-      Alert.alert('Choose an XLSX file', 'Export Saldos e movimentos from Millennium as an .xlsx file.');
+      Alert.alert('Choose an XLSX file', 'Export account movements from Millennium or BPI as an .xlsx file.');
       return;
     }
     if (asset.size && asset.size > 12 * 1024 * 1024) {
-      Alert.alert('File too large', 'Choose a Millennium export smaller than 12 MB.');
+      Alert.alert('File too large', 'Choose a bank export smaller than 12 MB.');
       return;
     }
 
     setLoading(true);
     try {
       const base64 = asset.base64 ?? await new ExpoFile(asset.uri).base64();
-      const parsed = parseMillenniumWorkbook(base64, asset.name);
+      const parsed = parseBankWorkbook(base64, asset.name);
       setResult(parsed);
       setTransactions(reviewTransactions(parsed.transactions));
       setCardPaymentDate('');
     } catch (error) {
-      Alert.alert('Could not read Millennium file', error instanceof Error ? error.message : 'Choose another XLSX export.');
+      Alert.alert('Could not read bank file', error instanceof Error ? error.message : 'Choose another XLSX export.');
     } finally {
       setLoading(false);
     }
@@ -179,26 +179,26 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
 
   return (
     <Screen
-      title="Millennium movements"
-      subtitle="Upload an account or credit-card XLSX from Saldos e movimentos, then review each expense."
+      title="Bank movements"
+      subtitle="Upload a Millennium or BPI movements XLSX, then review each expense."
       right={<Button label="Close" onPress={onClose} variant="ghost" />}
     >
       {!result ? (
         <Card style={styles.sourceCard}>
           <Text style={styles.sectionTitle}>Choose the bank export</Text>
           <Button
-            label="Upload movements XLSX"
+            label="Upload bank XLSX"
             onPress={() => void chooseStatement()}
             loading={loading}
             icon={<FileSpreadsheet size={18} color="#FFFFFF" />}
           />
           <Text style={styles.hint}>Arrumo reads the file on your phone. No bank file is uploaded or stored.</Text>
-          <Text style={styles.warning}>Account exports import debits. Credit-card exports import individual purchases and fees while ignoring refunds and repayments.</Text>
+          <Text style={styles.warning}>Millennium and BPI account exports import debits. Millennium credit-card exports import purchases and fees while ignoring refunds and repayments.</Text>
         </Card>
       ) : (
         <>
           <Card style={styles.summaryCard}>
-            <Text style={styles.sectionTitle}>{result.statementName || 'Millennium account movements'}</Text>
+            <Text style={styles.sectionTitle}>{result.statementName || 'Bank account movements'}</Text>
             {result.periodStart || result.periodEnd ? (
               <Text style={styles.meta}>{result.periodStart ?? 'Unknown'} to {result.periodEnd ?? 'Unknown'}</Text>
             ) : null}

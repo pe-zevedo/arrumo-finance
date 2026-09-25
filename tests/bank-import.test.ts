@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bankExpenseRows, parseMillenniumRows, reviewTransactions, validIsoDate } from '../mobile/src/lib/bankImport.ts';
+import { bankExpenseRows, parseBankRows, reviewTransactions, validIsoDate } from '../mobile/src/lib/bankImport.ts';
 import type { BankImportTransaction } from '../mobile/src/types.ts';
 
 const transaction: BankImportTransaction = {
@@ -108,7 +108,7 @@ test('parses Millennium movements locally and ignores credits', () => {
     ['20-09-2026', '20-09-2026', 'DD SMAS DE ALMADA 95532317958 PT47119171', -43.05, 'Debito', 106.95],
   ];
 
-  const parsed = parseMillenniumRows(rows, 'MOVS.xlsx');
+  const parsed = parseBankRows(rows, 'MOVS.xlsx');
   assert.equal(parsed.statementType, 'account');
   assert.equal(parsed.periodStart, '2026-09-01');
   assert.equal(parsed.periodEnd, '2026-09-30');
@@ -133,7 +133,7 @@ test('parses credit-card purchases and excludes refunds and repayments', () => {
     ['05-09-2026', '05-09-2026', 'COMPRA 9120 PINGO DOCE', 'Visa', 15],
   ];
 
-  const parsed = parseMillenniumRows(rows, 'CARD.xlsx');
+  const parsed = parseBankRows(rows, 'CARD.xlsx');
   assert.equal(parsed.statementType, 'credit_card');
   assert.equal(parsed.lastPaymentDate, '2026-09-04');
   assert.equal(parsed.transactions.length, 3);
@@ -151,4 +151,25 @@ test('grouped credit-card repayments are excluded by default', () => {
     category: 'Credit card payment',
   }]);
   assert.equal(reviewed[0]?.included, false);
+});
+
+test('parses BPI account movements and ignores credits', () => {
+  const rows = [
+    ['BPI Net'],
+    ['EXTRACTO MOVIMENTOS'],
+    ['Conta e Moeda', null, '4-6447663.000.001 (EUR) - Banco BPI SA'],
+    ['Data Mov.', 'Data Valor', 'Descrição do Movimento', 'Valor em EUR', 'Saldo em EUR'],
+    ['25-09-2026', '', '25/09 COMPRA ELEC 2056373/92 RIZBAN MINI MERC ARRENTELA', -13.75, 316.57],
+    ['24-09-2026', '', '24/09 COMPRA ELEC 2056373/91 CARRIS LISBOA LISBOA', -3, 330.32],
+    ['24-09-2026', '', 'TRF CR SEPA+ DE STRIPE TECHNOLOGY EUROPE', 19.26, 333.32],
+  ];
+
+  const parsed = parseBankRows(rows, 'extmovs_bpi.xlsx');
+  assert.equal(parsed.statementType, 'account');
+  assert.equal(parsed.periodStart, '2026-09-24');
+  assert.equal(parsed.periodEnd, '2026-09-25');
+  assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents, paid }) => ({ merchant, category, amount_cents, paid })), [
+    { merchant: 'Rizban Mini Mercado', category: 'Mercado', amount_cents: 1375, paid: true },
+    { merchant: 'Carris', category: 'Carro', amount_cents: 300, paid: true },
+  ]);
 });

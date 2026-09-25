@@ -104,12 +104,12 @@ const merchantRules: Array<{ terms: string[]; merchant: string; category: string
   { terms: ['APPLE COM BILL', 'ITUNES COM'], merchant: 'Apple', category: 'Subscriptions' },
 ];
 
-export function parseMillenniumWorkbook(base64: string, fileName: string): BankImportResult {
+export function parseBankWorkbook(base64: string, fileName: string): BankImportResult {
   let workbook;
   try {
     workbook = read(base64, { type: 'base64', raw: true, cellDates: false });
   } catch {
-    throw new Error('This XLSX file could not be read. Export Saldos e movimentos from Millennium and try again.');
+    throw new Error('This XLSX file could not be read. Export account movements from Millennium or BPI and try again.');
   }
 
   for (const sheetName of workbook.SheetNames) {
@@ -117,20 +117,32 @@ export function parseMillenniumWorkbook(base64: string, fileName: string): BankI
     if (!sheet) continue;
     const rows = utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: true, defval: null }) as unknown[][];
     try {
-      return parseMillenniumRows(rows, fileName);
+      return parseBankRows(rows, fileName);
     } catch {
       // Continue searching when a workbook contains unrelated sheets.
     }
   }
 
-  throw new Error('No Millennium Saldos e movimentos table was found in this workbook.');
+  throw new Error('No supported Millennium or BPI movements table was found in this workbook.');
+}
+
+export function parseBankRows(rows: unknown[][], fileName: string): BankImportResult {
+  const headerIndex = rows.findIndex((row) => (
+    isAccountMovementHeader(row)
+    || isCreditCardMovementHeader(row)
+    || isBpiAccountMovementHeader(row)
+  ));
+  if (headerIndex < 0) throw new Error('No supported bank movement table was found.');
+  const statementType = isCreditCardMovementHeader(rows[headerIndex]!) ? 'credit_card' : 'account';
+  return parseMovementRows(rows, headerIndex, fileName, statementType);
+}
+
+export function parseMillenniumWorkbook(base64: string, fileName: string): BankImportResult {
+  return parseBankWorkbook(base64, fileName);
 }
 
 export function parseMillenniumRows(rows: unknown[][], fileName: string): BankImportResult {
-  const headerIndex = rows.findIndex((row) => isAccountMovementHeader(row) || isCreditCardMovementHeader(row));
-  if (headerIndex < 0) throw new Error('No Millennium movement table was found.');
-  const statementType = isCreditCardMovementHeader(rows[headerIndex]!) ? 'credit_card' : 'account';
-  return parseMovementRows(rows, headerIndex, fileName, statementType);
+  return parseBankRows(rows, fileName);
 }
 
 export function reviewTransactions(transactions: BankImportTransaction[]): ReviewedBankTransaction[] {
@@ -202,10 +214,16 @@ function parseMovementRows(
   fileName: string,
   statementType: BankImportResult['statementType'],
 ): BankImportResult {
-  const currency = metadataValue(rows, 'moeda base')?.toString().toUpperCase().match(/[A-Z]{3}/)?.[0] ?? 'EUR';
+  const amountHeader = cleanText(rows[headerIndex]?.[statementType === 'credit_card' ? 4 : 3]);
+  const accountMetadata = cleanText(metadataValue(rows, 'conta e moeda'));
+  const currency = metadataValue(rows, 'moeda base')?.toString().toUpperCase().match(/[A-Z]{3}/)?.[0]
+    ?? amountHeader.toUpperCase().match(/\b[A-Z]{3}\b/)?.[0]
+    ?? accountMetadata.toUpperCase().match(/\(([A-Z]{3})\)/)?.[1]
+    ?? 'EUR';
   const periodStart = parseWorkbookDate(metadataValue(rows, 'data de'));
   const periodEnd = parseWorkbookDate(metadataValue(rows, 'data at'));
-  const accountId = cleanText(rows.find((row) => normalized(row[0]).startsWith('extrato da conta'))?.[2]);
+  const accountId = cleanText(rows.find((row) => normalized(row[0]).startsWith('extrato da conta'))?.[2])
+    || accountMetadata;
   const occurrences = new Map<string, number>();
   const transactions: BankImportTransaction[] = [];
   const amountColumn = statementType === 'credit_card' ? 4 : 3;
@@ -243,12 +261,18 @@ function parseMovementRows(
     });
   }
 
+  const movementDates = rows
+    .slice(headerIndex + 1)
+    .map((row) => parseWorkbookDate(row[0]))
+    .filter((value): value is string => value !== null)
+    .sort();
+
   return {
     statementName: cleanText(fileName) || 'Millennium account movements',
     statementType,
     lastPaymentDate,
-    periodStart,
-    periodEnd,
+    periodStart: periodStart ?? movementDates[0] ?? null,
+    periodEnd: periodEnd ?? movementDates.at(-1) ?? null,
     transactions,
   };
 }
@@ -281,6 +305,15 @@ function isCreditCardMovementHeader(row: unknown[]): boolean {
     && cells[2]?.startsWith('descr') === true
     && cells[3] === 'rede'
     && cells[4] === 'montante';
+}
+
+function isBpiAccountMovementHeader(row: unknown[]): boolean {
+  const cells = row.slice(0, 5).map(normalized);
+  return cells[0]?.startsWith('data mov') === true
+    && cells[1]?.startsWith('data valor') === true
+    && cells[2]?.startsWith('descricao do movimento') === true
+    && cells[3]?.startsWith('valor em ') === true
+    && cells[4]?.startsWith('saldo em ') === true;
 }
 
 function metadataValue(rows: unknown[][], label: string): unknown {
