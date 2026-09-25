@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EXPENSE_CATEGORIES, resolveExpenseTaxonomy } from '../mobile/src/lib/expenseTaxonomy.ts';
+import { EXPENSE_CATEGORIES, expenseCategoryGroups, resolveExpenseTaxonomy } from '../mobile/src/lib/expenseTaxonomy.ts';
 
 test('expense taxonomy contains the requested two parent categories', () => {
   assert.deepEqual(EXPENSE_CATEGORIES.map((category) => category.label), ['Necessidades Básicas', 'Lazer']);
@@ -25,4 +25,14 @@ test('unknown labels remain visible in Other', () => {
     configured: false,
   });
   assert.equal(resolveExpenseTaxonomy(null).subcategory, 'Uncategorized');
+});
+
+test('custom subcategories are added to their selected parent category', () => {
+  const custom = [{ id: 'one', parent_category: 'Lazer' as const, name: 'Cinema' }];
+  assert.equal(expenseCategoryGroups(custom)[1]?.subcategories.at(-1)?.label, 'Cinema');
+  assert.deepEqual(resolveExpenseTaxonomy('cinema', custom), {
+    category: 'Lazer',
+    subcategory: 'Cinema',
+    configured: true,
+  });
 });

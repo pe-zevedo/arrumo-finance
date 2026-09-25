@@ -5,10 +5,12 @@ import { Card } from '../components/Card';
 import { Field } from '../components/Field';
 import { Screen } from '../components/Screen';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { SubcategorySelect } from '../components/SubcategorySelect';
 import { currentMonthIso, formatCurrency, inputMonthFromIso, parseMoneyToCents, parsePtDate, parsePtMonth } from '../lib/format';
 import { splitLabel, splitOptions } from '../lib/paymentPlan';
 import { buildRecurringExpenseRows, monthDistance } from '../lib/recurring';
 import { supabase } from '../lib/supabase';
+import { useExpenseSubcategories } from '../lib/useExpenseSubcategories';
 import { colors, radius, spacing } from '../theme';
 import type { RecurringRule } from '../types';
 
@@ -41,6 +43,7 @@ export function AddExpenseScreen({ userId, onCreated, onClose }: AddExpenseScree
   const [loading, setLoading] = useState(false);
   const [rules, setRules] = useState<RecurringRule[]>([]);
   const [rulesLoading, setRulesLoading] = useState(true);
+  const { customSubcategories, addCustomSubcategory } = useExpenseSubcategories();
 
   const loadRules = useCallback(async () => {
     setRulesLoading(true);
@@ -76,6 +79,10 @@ export function AddExpenseScreen({ userId, onCreated, onClose }: AddExpenseScree
 
     if (!creditor.trim()) {
       Alert.alert('Missing company', 'Enter who is charging you.');
+      return;
+    }
+    if (!label.trim()) {
+      Alert.alert('Missing subcategory', 'Choose a subcategory for this expense.');
       return;
     }
     if (amountCents === null) {
@@ -248,12 +255,11 @@ export function AddExpenseScreen({ userId, onCreated, onClose }: AddExpenseScree
           autoCapitalize="words"
         />
 
-        <Field
-          label="Subcategory"
+        <SubcategorySelect
           value={label}
-          onChangeText={setLabel}
-          placeholder="Mercado, Restaurantes, Pet"
-          autoCapitalize="words"
+          onChange={setLabel}
+          customSubcategories={customSubcategories}
+          onCustomCreated={addCustomSubcategory}
         />
 
         <View style={styles.amountRow}>

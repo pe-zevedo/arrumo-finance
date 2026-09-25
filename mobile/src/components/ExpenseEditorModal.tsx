@@ -5,6 +5,7 @@ import { Card } from './Card';
 import { Field } from './Field';
 import { SegmentedControl } from './SegmentedControl';
 import { StatusBadge } from './StatusBadge';
+import { SubcategorySelect } from './SubcategorySelect';
 import { effectiveStatus, inputDateFromIso, parseMoneyToCents, parsePtDate, sourceLabel } from '../lib/format';
 import {
   isFullyPaid,
@@ -19,6 +20,7 @@ import {
   splitOptions,
 } from '../lib/paymentPlan';
 import { supabase } from '../lib/supabase';
+import { useExpenseSubcategories } from '../lib/useExpenseSubcategories';
 import { colors, spacing } from '../theme';
 import type { Expense } from '../types';
 
@@ -39,6 +41,7 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
   const [saving, setSaving] = useState(false);
   const [marking, setMarking] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const { customSubcategories, addCustomSubcategory } = useExpenseSubcategories();
 
   useEffect(() => {
     if (!expense) return;
@@ -57,6 +60,10 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
   async function save() {
     if (!creditor.trim()) {
       Alert.alert('Missing company', 'Enter who is charging you.');
+      return;
+    }
+    if (!label.trim()) {
+      Alert.alert('Missing subcategory', 'Choose a subcategory for this expense.');
       return;
     }
 
@@ -223,12 +230,11 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
                 <Field label="Currency" value={currency} onChangeText={setCurrency} autoCapitalize="characters" maxLength={3} />
               </View>
             </View>
-            <Field
-              label="Subcategory"
+            <SubcategorySelect
               value={label}
-              onChangeText={setLabel}
-              placeholder="Mercado, Restaurantes, Pet"
-              autoCapitalize="words"
+              onChange={setLabel}
+              customSubcategories={customSubcategories}
+              onCustomCreated={addCustomSubcategory}
             />
             <Field
               label="Payment deadline"

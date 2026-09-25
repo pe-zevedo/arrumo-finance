@@ -10,10 +10,11 @@ import { ExpenseRow } from '../components/ExpenseRow';
 import { Field } from '../components/Field';
 import { Screen } from '../components/Screen';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { EXPENSE_CATEGORIES, resolveExpenseTaxonomy } from '../lib/expenseTaxonomy';
+import { expenseCategoryGroups, resolveExpenseTaxonomy, type CustomExpenseSubcategory } from '../lib/expenseTaxonomy';
 import { effectiveStatus, formatCurrency } from '../lib/format';
 import { nextPaymentPatch, oldestPayableExpense, paymentProgressLabel } from '../lib/paymentPlan';
 import { supabase } from '../lib/supabase';
+import { useExpenseSubcategories } from '../lib/useExpenseSubcategories';
 import { colors, spacing } from '../theme';
 import type { Expense } from '../types';
 
@@ -47,6 +48,7 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedSubcategory, setExpandedSubcategory] = useState<string | null>(null);
+  const { customSubcategories } = useExpenseSubcategories();
 
   const load = useCallback(async (pullToRefresh = false) => {
     pullToRefresh ? setRefreshing(true) : setLoading(true);
@@ -109,7 +111,7 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
     });
   }, [expenses, filter, search]);
 
-  const grouped = useMemo(() => groupExpenses(filtered), [filtered]);
+  const grouped = useMemo(() => groupExpenses(filtered, customSubcategories), [filtered, customSubcategories]);
 
   return (
     <Screen
@@ -319,15 +321,15 @@ const styles = StyleSheet.create({
   },
 });
 
-function groupExpenses(expenses: Expense[]): CategoryGroup[] {
+function groupExpenses(expenses: Expense[], customSubcategories: CustomExpenseSubcategory[]): CategoryGroup[] {
   const buckets = new Map<string, Expense[]>();
   for (const expense of expenses) {
-    const resolved = resolveExpenseTaxonomy(expense.category);
+    const resolved = resolveExpenseTaxonomy(expense.category, customSubcategories);
     const key = `${resolved.category}::${resolved.subcategory}`;
     buckets.set(key, [...(buckets.get(key) ?? []), expense]);
   }
 
-  const configuredGroups = EXPENSE_CATEGORIES.map((category) => {
+  const configuredGroups = expenseCategoryGroups(customSubcategories).map((category) => {
     const subcategories = category.subcategories.map((subcategory) => ({
       label: subcategory.label,
       expenses: buckets.get(`${category.label}::${subcategory.label}`) ?? [],
@@ -342,7 +344,7 @@ function groupExpenses(expenses: Expense[]): CategoryGroup[] {
 
   const otherGroups = new Map<string, Expense[]>();
   for (const expense of expenses) {
-    const resolved = resolveExpenseTaxonomy(expense.category);
+    const resolved = resolveExpenseTaxonomy(expense.category, customSubcategories);
     if (resolved.configured) continue;
     otherGroups.set(resolved.subcategory, [...(otherGroups.get(resolved.subcategory) ?? []), expense]);
   }

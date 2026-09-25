@@ -7,6 +7,7 @@ import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { Field } from '../components/Field';
 import { Screen } from '../components/Screen';
+import { SubcategorySelect } from '../components/SubcategorySelect';
 import {
   bankExpenseRows,
   parseMillenniumWorkbook,
@@ -16,6 +17,7 @@ import {
 } from '../lib/bankImport';
 import { parseMoneyToCents } from '../lib/format';
 import { supabase } from '../lib/supabase';
+import { useExpenseSubcategories } from '../lib/useExpenseSubcategories';
 import { colors, spacing } from '../theme';
 import type { BankImportResult } from '../types';
 
@@ -32,6 +34,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<BankImportResult | null>(null);
   const [transactions, setTransactions] = useState<ReviewedBankTransaction[]>([]);
+  const { customSubcategories, addCustomSubcategory } = useExpenseSubcategories();
 
   const includedCount = useMemo(
     () => transactions.filter((transaction) => transaction.included).length,
@@ -200,7 +203,12 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
                 />
               </View>
               <Field label="Seller" value={transaction.merchant} onChangeText={(merchant) => updateTransaction(index, { merchant })} />
-              <Field label="Subcategory" value={transaction.category} onChangeText={(category) => updateTransaction(index, { category })} />
+              <SubcategorySelect
+                value={transaction.category}
+                onChange={(category) => updateTransaction(index, { category })}
+                customSubcategories={customSubcategories}
+                onCustomCreated={addCustomSubcategory}
+              />
               <View style={styles.valueRow}>
                 <View style={styles.valueField}>
                   <Field

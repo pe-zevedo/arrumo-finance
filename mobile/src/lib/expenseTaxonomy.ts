@@ -9,6 +9,14 @@ export interface ExpenseCategoryDefinition {
   subcategories: ExpenseSubcategoryDefinition[];
 }
 
+export type ExpenseParentCategory = 'Necessidades Básicas' | 'Lazer';
+
+export interface CustomExpenseSubcategory {
+  id: string;
+  parent_category: ExpenseParentCategory;
+  name: string;
+}
+
 export interface ResolvedExpenseTaxonomy {
   category: string;
   subcategory: string;
@@ -60,15 +68,47 @@ for (const category of EXPENSE_CATEGORIES) {
   }
 }
 
-export function resolveExpenseTaxonomy(value: string | null | undefined): ResolvedExpenseTaxonomy {
+export function resolveExpenseTaxonomy(
+  value: string | null | undefined,
+  customSubcategories: CustomExpenseSubcategory[] = [],
+): ResolvedExpenseTaxonomy {
   const trimmed = value?.trim() ?? '';
   const configured = aliasIndex.get(normalizeTaxonomyLabel(trimmed));
   if (configured) return configured;
+  const custom = customSubcategories.find(
+    (subcategory) => normalizeTaxonomyLabel(subcategory.name) === normalizeTaxonomyLabel(trimmed),
+  );
+  if (custom) {
+    return {
+      category: custom.parent_category,
+      subcategory: custom.name,
+      configured: true,
+    };
+  }
   return {
     category: 'Other',
     subcategory: trimmed || 'Uncategorized',
     configured: false,
   };
+}
+
+export function expenseCategoryGroups(customSubcategories: CustomExpenseSubcategory[] = []): ExpenseCategoryDefinition[] {
+  return EXPENSE_CATEGORIES.map((category) => {
+    const known = new Set(category.subcategories.map((subcategory) => normalizeTaxonomyLabel(subcategory.label)));
+    const custom = customSubcategories
+      .filter((subcategory) => subcategory.parent_category === category.label)
+      .filter((subcategory) => !known.has(normalizeTaxonomyLabel(subcategory.name)))
+      .sort((left, right) => left.name.localeCompare(right.name))
+      .map((subcategory) => ({ label: subcategory.name, aliases: [] }));
+    return {
+      ...category,
+      subcategories: [...category.subcategories, ...custom],
+    };
+  });
+}
+
+export function normalizeExpenseLabel(value: string): string {
+  return normalizeTaxonomyLabel(value);
 }
 
 function normalizeTaxonomyLabel(value: string): string {
