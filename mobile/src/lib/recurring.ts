@@ -18,6 +18,7 @@ export interface RecurringExpenseRow {
   amount_cents: number;
   currency: string;
   due_date: string;
+  expense_date: string;
   status: 'pending';
   source: 'recurring';
   notes: string | null;
@@ -74,12 +75,14 @@ export function buildRecurringExpenseRows(input: RecurringExpenseInput, throughM
     const occurrenceMonth = monthAtOffset(offset, input.start_month);
     if (endMonth && occurrenceMonth > endMonth) continue;
 
+    const dueDate = dueDateForMonth(occurrenceMonth, input.due_day);
     rows.push({
       user_id: input.user_id,
       creditor: input.creditor,
       amount_cents: input.amount_cents,
       currency: input.currency,
-      due_date: dueDateForMonth(occurrenceMonth, input.due_day),
+      due_date: dueDate,
+      expense_date: dueDate,
       status: 'pending',
       source: 'recurring',
       notes: input.notes ?? null,

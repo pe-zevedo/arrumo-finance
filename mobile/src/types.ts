@@ -1,6 +1,7 @@
 export type ExpenseStatus = 'pending' | 'paid' | 'overdue' | 'needs_review';
 export type ExpenseDisplayStatus = ExpenseStatus | 'partial';
 export type ExpenseSource = 'manual' | 'email' | 'recurring' | 'bank';
+export type BankProvider = 'millennium' | 'bpi';
 
 export interface Expense {
   id: string;
@@ -9,6 +10,7 @@ export interface Expense {
   amount_cents: number | null;
   currency: string;
   due_date: string | null;
+  expense_date: string | null;
   status: ExpenseStatus;
   payment_parts_total: number;
   payment_parts_paid: number;
@@ -22,6 +24,7 @@ export interface Expense {
   sender_email: string | null;
   email_received_at: string | null;
   bank_transaction_id: string | null;
+  bank_provider: BankProvider | null;
   paid_at: string | null;
   created_at: string;
   updated_at: string;
@@ -93,6 +96,7 @@ export interface BankImportTransaction {
 
 export interface BankImportResult {
   statementName: string | null;
+  bankProvider: BankProvider;
   statementType: 'account' | 'credit_card';
   lastPaymentDate: string | null;
   periodStart: string | null;

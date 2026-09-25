@@ -11,6 +11,7 @@ import { ExpensesScreen } from './src/screens/ExpensesScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
 import { PersonalDivisionScreen } from './src/screens/PersonalDivisionScreen';
 import { PersonalIncomeScreen } from './src/screens/PersonalIncomeScreen';
+import { OverviewScreen } from './src/screens/OverviewScreen';
 import { colors } from './src/theme';
 import type { Expense } from './src/types';
 
@@ -45,7 +46,7 @@ export default function App() {
 }
 
 function FinanceApp({ session }: { session: Session }) {
-  const [tab, setTab] = useState<TabKey>('expenses');
+  const [tab, setTab] = useState<TabKey>('overview');
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [addExpenseOpen, setAddExpenseOpen] = useState(false);
   const [bankImportOpen, setBankImportOpen] = useState(false);
@@ -60,6 +61,7 @@ function FinanceApp({ session }: { session: Session }) {
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
       <View style={styles.app}>
+        {tab === 'overview' ? <OverviewScreen refreshSignal={refreshSignal} /> : null}
         {tab === 'expenses' ? (
           <ExpensesScreen
             refreshSignal={refreshSignal}

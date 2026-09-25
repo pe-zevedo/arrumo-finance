@@ -2,11 +2,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import CircleDollarSign from 'lucide-react-native/icons/circle-dollar-sign';
 import ChartPie from 'lucide-react-native/icons/chart-pie';
 import ReceiptText from 'lucide-react-native/icons/receipt-text';
+import LayoutDashboard from 'lucide-react-native/icons/layout-dashboard';
 import { colors, spacing } from '../theme';
 
-export type TabKey = 'expenses' | 'income' | 'division';
+export type TabKey = 'overview' | 'expenses' | 'income' | 'division';
 
 const tabs = [
+  { key: 'overview' as const, label: 'Overview', icon: LayoutDashboard },
   { key: 'expenses' as const, label: 'Expenses', icon: ReceiptText },
   { key: 'income' as const, label: 'Income', icon: CircleDollarSign },
   { key: 'division' as const, label: 'Division', icon: ChartPie },

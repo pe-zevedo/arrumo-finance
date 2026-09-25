@@ -51,12 +51,14 @@ Deno.serve(async (req) => {
         const month = monthAtOffset(offset, baseMonth);
         if (month < rule.start_month) continue;
         if (rule.end_month && month > rule.end_month) continue;
+        const dueDate = dueDateForMonth(month, rule.due_day);
         rows.push({
           user_id: rule.user_id,
           creditor: rule.creditor,
           amount_cents: Number(rule.amount_cents),
           currency: rule.currency,
-          due_date: dueDateForMonth(month, rule.due_day),
+          due_date: dueDate,
+          expense_date: dueDate,
           status: 'pending',
           source: 'recurring',
           notes: rule.notes,

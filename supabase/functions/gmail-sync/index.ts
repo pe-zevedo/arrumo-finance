@@ -229,6 +229,7 @@ async function upsertExpenseCandidate(
         amount_cents: parsed.amountCents,
         currency: parsed.currency,
         due_date: parsed.dueDate,
+        expense_date: parsed.dueDate,
         status,
         source: 'email',
         notes: `Imported automatically from Gmail ${candidate.origin}. ${parsed.reason} Confidence: ${Math.round(parsed.confidence * 100)}%.`,

@@ -50,6 +50,7 @@ test('mobile recurring save creates current and overdue rows immediately', () =>
     '2026-09-01',
   ]);
   assert.equal(rows[2]?.due_date, '2026-09-05');
+  assert.equal(rows[2]?.expense_date, '2026-09-05');
   assert.equal(rows[2]?.payment_parts_total, 2);
   assert.equal(rows[2]?.payment_parts_paid, 0);
   assert.equal(rows[2]?.category, 'Housing');

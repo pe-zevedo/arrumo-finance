@@ -1,5 +1,5 @@
 import { read, utils } from '@e965/xlsx';
-import type { BankImportResult, BankImportTransaction } from '../types';
+import type { BankImportResult, BankImportTransaction, BankProvider } from '../types';
 
 export interface ReviewedBankTransaction extends BankImportTransaction {
   included: boolean;
@@ -13,6 +13,7 @@ export interface BankExpenseRow {
   amount_cents: number;
   currency: string;
   due_date: string;
+  expense_date: string;
   status: 'paid' | 'pending' | 'overdue';
   source: 'bank';
   category: string;
@@ -20,11 +21,13 @@ export interface BankExpenseRow {
   payment_parts_total: 1;
   payment_parts_paid: 0 | 1;
   bank_transaction_id: string;
+  bank_provider: BankProvider;
   paid_at: string | null;
 }
 
 export interface BankExpenseOptions {
   statementType: BankImportResult['statementType'];
+  bankProvider: BankProvider;
   cardPaymentDate?: string | null;
   today?: string;
 }
@@ -134,7 +137,8 @@ export function parseBankRows(rows: unknown[][], fileName: string): BankImportRe
   ));
   if (headerIndex < 0) throw new Error('No supported bank movement table was found.');
   const statementType = isCreditCardMovementHeader(rows[headerIndex]!) ? 'credit_card' : 'account';
-  return parseMovementRows(rows, headerIndex, fileName, statementType);
+  const bankProvider: BankProvider = isBpiAccountMovementHeader(rows[headerIndex]!) ? 'bpi' : 'millennium';
+  return parseMovementRows(rows, headerIndex, fileName, statementType, bankProvider);
 }
 
 export function parseMillenniumWorkbook(base64: string, fileName: string): BankImportResult {
@@ -196,6 +200,7 @@ export function bankExpenseRows(
         amount_cents: amountCents as number,
         currency: transaction.currency.toUpperCase(),
         due_date: dueDate,
+        expense_date: transaction.transaction_date,
         status,
         source: 'bank',
         category: transaction.category.trim(),
@@ -203,6 +208,7 @@ export function bankExpenseRows(
         payment_parts_total: 1,
         payment_parts_paid: transaction.paid ? 1 : 0,
         bank_transaction_id: transaction.bank_transaction_id,
+        bank_provider: options.bankProvider,
         paid_at: transaction.settled_date ? `${transaction.settled_date}T12:00:00.000Z` : null,
       };
     });
@@ -213,6 +219,7 @@ function parseMovementRows(
   headerIndex: number,
   fileName: string,
   statementType: BankImportResult['statementType'],
+  bankProvider: BankProvider,
 ): BankImportResult {
   const amountHeader = cleanText(rows[headerIndex]?.[statementType === 'credit_card' ? 4 : 3]);
   const accountMetadata = cleanText(metadataValue(rows, 'conta e moeda'));
@@ -268,7 +275,8 @@ function parseMovementRows(
     .sort();
 
   return {
-    statementName: cleanText(fileName) || 'Millennium account movements',
+    statementName: cleanText(fileName) || `${bankProvider === 'bpi' ? 'BPI' : 'Millennium'} account movements`,
+    bankProvider,
     statementType,
     lastPaymentDate,
     periodStart: periodStart ?? movementDates[0] ?? null,

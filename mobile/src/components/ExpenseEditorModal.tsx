@@ -106,6 +106,7 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
           currency: normalizedCurrency,
           category: label.trim() || null,
           due_date: parsedDueDate,
+          expense_date: currentExpense.source === 'bank' ? currentExpense.expense_date : parsedDueDate,
           payment_parts_total: splitParts,
           payment_parts_paid: nextPaidParts,
           notes: notes.trim() || null,

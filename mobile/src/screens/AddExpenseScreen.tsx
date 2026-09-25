@@ -116,6 +116,7 @@ export function AddExpenseScreen({ userId, onCreated, onClose }: AddExpenseScree
           amount_cents: amountCents,
           currency: normalizedCurrency,
           due_date: parsedDueDate,
+          expense_date: parsedDueDate,
           status: 'pending',
           source: 'manual',
           payment_parts_total: splitParts,

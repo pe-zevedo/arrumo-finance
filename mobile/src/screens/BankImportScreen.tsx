@@ -96,6 +96,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
 
     const rows = bankExpenseRows(userId, transactions, parseMoneyToCents, {
       statementType: result?.statementType ?? 'account',
+      bankProvider: result?.bankProvider ?? 'millennium',
       cardPaymentDate: parsedCardPaymentDate,
       today: todayIso(),
     });
@@ -122,6 +123,13 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
       }
 
       const existingRows = rows.filter((row) => existingIds.has(row.bank_transaction_id));
+      const metadataUpdates = await Promise.all(existingRows.map((row) => supabase
+        .from('expenses')
+        .update({ bank_provider: row.bank_provider, expense_date: row.expense_date })
+        .eq('user_id', userId)
+        .eq('bank_transaction_id', row.bank_transaction_id)));
+      const metadataError = metadataUpdates.find((update) => update.error)?.error;
+      if (metadataError) throw metadataError;
       const refreshCardStatus = result?.statementType === 'credit_card';
       const paidIds = refreshCardStatus
         ? existingRows.filter((row) => row.status === 'paid').map((row) => row.bank_transaction_id)
