@@ -38,6 +38,7 @@ export function ExpenseRow({ expense, onPress, onPay }: ExpenseRowProps) {
           </Text>
           <StatusBadge status={status} />
         </View>
+        {expense.notes ? <Text numberOfLines={2} style={styles.description}>{expense.notes}</Text> : null}
         {expense.category ? <Text style={styles.category}>{expense.category}</Text> : null}
         {canPay ? (
           <View style={styles.actions}>
@@ -122,6 +123,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     fontSize: 11,
     fontWeight: '800',
+  },
+  description: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 18,
   },
   actions: {
     alignItems: 'flex-end',

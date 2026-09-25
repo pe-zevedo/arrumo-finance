@@ -323,10 +323,10 @@ export function AddExpenseScreen({ userId, onCreated, onClose }: AddExpenseScree
         </View>
 
         <Field
-          label="Notes (optional)"
+          label="Description (optional)"
           value={notes}
           onChangeText={setNotes}
-          placeholder="Contract reference, payment method…"
+          placeholder="What this expense was for"
           multiline
         />
 

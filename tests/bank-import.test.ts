@@ -20,6 +20,7 @@ test('prepares detected bank transactions for review', () => {
     ...transaction,
     included: true,
     amountInput: '12,34',
+    descriptionInput: '',
   }]);
 });
 
@@ -40,12 +41,19 @@ test('builds paid bank expense rows and excludes disabled transactions', () => {
     status: 'paid',
     source: 'bank',
     category: 'Supermarket',
-    notes: 'COMPRA PINGO DOCE 1234',
+    notes: null,
     payment_parts_total: 1,
     payment_parts_paid: 1,
     bank_transaction_id: 'bank-1',
     paid_at: '2026-09-22T12:00:00.000Z',
   });
+});
+
+test('saves only the description entered by the user', () => {
+  const reviewed = reviewTransactions([transaction]);
+  reviewed[0]!.descriptionInput = 'Weekly groceries';
+  const rows = bankExpenseRows('user-1', reviewed, (value) => Math.round(Number(value.replace(',', '.')) * 100));
+  assert.equal(rows[0]?.notes, 'Weekly groceries');
 });
 
 test('rejects impossible ISO calendar dates', () => {

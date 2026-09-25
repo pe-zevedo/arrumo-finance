@@ -111,7 +111,7 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
         variant="secondary"
         icon={<Landmark size={18} color={colors.text} />}
       />
-      <Field label="Search" value={search} onChangeText={setSearch} placeholder="Company, label, subject or note" />
+      <Field label="Search" value={search} onChangeText={setSearch} placeholder="Company, label, subject or description" />
       <SegmentedControl
         value={filter}
         onChange={setFilter}

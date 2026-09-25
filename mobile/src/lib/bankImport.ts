@@ -4,6 +4,7 @@ import type { BankImportResult, BankImportTransaction } from '../types';
 export interface ReviewedBankTransaction extends BankImportTransaction {
   included: boolean;
   amountInput: string;
+  descriptionInput: string;
 }
 
 export interface BankExpenseRow {
@@ -131,6 +132,7 @@ export function reviewTransactions(transactions: BankImportTransaction[]): Revie
     ...transaction,
     included: transaction.category !== 'Credit card payment',
     amountInput: (transaction.amount_cents / 100).toFixed(2).replace('.', ','),
+    descriptionInput: '',
   }));
 }
 
@@ -166,7 +168,7 @@ export function bankExpenseRows(
       status: transaction.paid ? 'paid' : 'pending',
       source: 'bank',
       category: transaction.category.trim(),
-      notes: transaction.raw_description.trim() || null,
+      notes: transaction.descriptionInput.trim() || null,
       payment_parts_total: 1,
       payment_parts_paid: transaction.paid ? 1 : 0,
       bank_transaction_id: transaction.bank_transaction_id,

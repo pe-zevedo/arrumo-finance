@@ -220,7 +220,16 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
                 onChangeText={(transaction_date) => updateTransaction(index, { transaction_date })}
                 error={transaction.included && !validIsoDate(transaction.transaction_date) ? 'Use YYYY-MM-DD.' : null}
               />
-              <Text style={styles.rawDescription}>{transaction.raw_description}</Text>
+              <Field
+                label="Description (optional)"
+                value={transaction.descriptionInput}
+                onChangeText={(descriptionInput) => updateTransaction(index, { descriptionInput })}
+                multiline
+              />
+              <View style={styles.bankDescriptionBlock}>
+                <Text style={styles.bankDescriptionLabel}>Original bank description</Text>
+                <Text style={styles.rawDescription}>{transaction.raw_description}</Text>
+              </View>
             </Card>
           )) : (
             <Card style={styles.emptyCard}>
@@ -255,6 +264,8 @@ const styles = StyleSheet.create({
   valueRow: { flexDirection: 'row', gap: spacing.md },
   valueField: { flex: 1 },
   currencyField: { width: 100 },
+  bankDescriptionBlock: { gap: spacing.xs },
+  bankDescriptionLabel: { color: colors.text, fontSize: 12, fontWeight: '700' },
   rawDescription: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
   emptyCard: { gap: spacing.sm, alignItems: 'center' },
 });

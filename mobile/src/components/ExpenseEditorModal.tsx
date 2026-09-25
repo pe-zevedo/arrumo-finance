@@ -241,7 +241,7 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
               <Text style={styles.splitLabel}>Payment split</Text>
               <SegmentedControl value={paymentPartsTotal} onChange={setPaymentPartsTotal} options={splitOptions} />
             </View>
-            <Field label="Notes" value={notes} onChangeText={setNotes} multiline />
+            <Field label="Description (optional)" value={notes} onChangeText={setNotes} multiline />
             {currentExpense.source === 'recurring' ? (
               <Text style={styles.recurringNote}>Editing this line does not change future months in the recurring rule.</Text>
             ) : null}
