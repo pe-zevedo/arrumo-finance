@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../theme';
 import type { Expense } from '../types';
 import { effectiveStatus, formatCurrency, formatDate, sourceLabel } from '../lib/format';
+import { resolveExpenseTaxonomy } from '../lib/expenseTaxonomy';
 import { isPayable, paymentActionLabel, paymentProgressLabel, remainingCents, splitLabel } from '../lib/paymentPlan';
 import { StatusBadge } from './StatusBadge';
 import { Button } from './Button';
@@ -17,6 +18,7 @@ export function ExpenseRow({ expense, onPress, onPay }: ExpenseRowProps) {
   const remaining = remainingCents(expense);
   const amount = remaining === null ? formatCurrency(expense.amount_cents, expense.currency) : formatCurrency(remaining, expense.currency);
   const canPay = Boolean(onPay) && isPayable(expense);
+  const subcategory = resolveExpenseTaxonomy(expense.category).subcategory;
 
   return (
     <Pressable
@@ -39,7 +41,7 @@ export function ExpenseRow({ expense, onPress, onPay }: ExpenseRowProps) {
           <StatusBadge status={status} />
         </View>
         {expense.notes ? <Text numberOfLines={2} style={styles.description}>{expense.notes}</Text> : null}
-        {expense.category ? <Text style={styles.category}>{expense.category}</Text> : null}
+        {expense.category ? <Text style={styles.category}>{subcategory}</Text> : null}
         {canPay ? (
           <View style={styles.actions}>
             <Button

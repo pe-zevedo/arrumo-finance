@@ -224,10 +224,10 @@ export function ExpenseEditorModal({ expense, onClose, onChanged }: ExpenseEdito
               </View>
             </View>
             <Field
-              label="Label"
+              label="Subcategory"
               value={label}
               onChangeText={setLabel}
-              placeholder="Housing, groceries, transport"
+              placeholder="Mercado, Restaurantes, Pet"
               autoCapitalize="words"
             />
             <Field

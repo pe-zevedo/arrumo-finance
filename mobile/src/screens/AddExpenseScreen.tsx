@@ -249,10 +249,10 @@ export function AddExpenseScreen({ userId, onCreated, onClose }: AddExpenseScree
         />
 
         <Field
-          label="Label"
+          label="Subcategory"
           value={label}
           onChangeText={setLabel}
-          placeholder="Housing, groceries, transport"
+          placeholder="Mercado, Restaurantes, Pet"
           autoCapitalize="words"
         />
 

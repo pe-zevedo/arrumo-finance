@@ -1,21 +1,35 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Mail from 'lucide-react-native/icons/mail';
 import Landmark from 'lucide-react-native/icons/landmark';
 import Plus from 'lucide-react-native/icons/plus';
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ExpenseRow } from '../components/ExpenseRow';
 import { Field } from '../components/Field';
 import { Screen } from '../components/Screen';
 import { SegmentedControl } from '../components/SegmentedControl';
-import { effectiveStatus } from '../lib/format';
+import { EXPENSE_CATEGORIES, resolveExpenseTaxonomy } from '../lib/expenseTaxonomy';
+import { effectiveStatus, formatCurrency } from '../lib/format';
 import { nextPaymentPatch, oldestPayableExpense, paymentProgressLabel } from '../lib/paymentPlan';
 import { supabase } from '../lib/supabase';
 import { colors, spacing } from '../theme';
 import type { Expense } from '../types';
 
 type Filter = 'all' | 'open' | 'paid' | 'review';
+
+interface SubcategoryGroup {
+  label: string;
+  expenses: Expense[];
+}
+
+interface CategoryGroup {
+  label: string;
+  color: string;
+  expenses: Expense[];
+  subcategories: SubcategoryGroup[];
+}
 
 interface ExpensesScreenProps {
   refreshSignal: number;
@@ -32,6 +46,7 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expandedSubcategory, setExpandedSubcategory] = useState<string | null>(null);
 
   const load = useCallback(async (pullToRefresh = false) => {
     pullToRefresh ? setRefreshing(true) : setLoading(true);
@@ -94,10 +109,12 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
     });
   }, [expenses, filter, search]);
 
+  const grouped = useMemo(() => groupExpenses(filtered), [filtered]);
+
   return (
     <Screen
       title="Expenses"
-      subtitle="Your bills, recurring payments and imported email charges."
+      subtitle="Browse spending totals by category and subcategory."
       refreshing={refreshing}
       onRefresh={() => void load(true)}
     >
@@ -111,7 +128,7 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
         variant="secondary"
         icon={<Landmark size={18} color={colors.text} />}
       />
-      <Field label="Search" value={search} onChangeText={setSearch} placeholder="Company, label, subject or description" />
+      <Field label="Search" value={search} onChangeText={setSearch} placeholder="Company, subcategory, subject or description" />
       <SegmentedControl
         value={filter}
         onChange={setFilter}
@@ -132,18 +149,61 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
           <Text style={styles.errorTitle}>Could not load bills</Text>
           <Text style={styles.errorText}>{error}</Text>
         </Card>
-      ) : filtered.length ? (
-        <View style={styles.list}>
-          <Text style={styles.count}>{filtered.length} {filtered.length === 1 ? 'bill' : 'bills'}</Text>
-          {filtered.map((expense) => (
-            <ExpenseRow key={expense.id} expense={expense} onPress={onSelectExpense} onPay={(item) => void handlePay(item)} />
+      ) : (
+        <View style={styles.groupedList}>
+          <Text style={styles.count}>{filtered.length} {filtered.length === 1 ? 'expense' : 'expenses'}</Text>
+          {grouped.map((category) => (
+            <View key={category.label} style={styles.categorySection}>
+              <View style={[styles.categoryHeader, { borderLeftColor: category.color }]}>
+                <Text style={styles.categoryTitle}>{category.label}</Text>
+                <Text style={styles.categoryTotal}>{formatExpenseTotal(category.expenses)}</Text>
+              </View>
+
+              <View style={styles.subcategoryList}>
+                {category.subcategories.map((subcategory) => {
+                  const key = `${category.label}::${subcategory.label}`;
+                  const expanded = expandedSubcategory === key;
+                  return (
+                    <View key={key}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded }}
+                        onPress={() => setExpandedSubcategory(expanded ? null : key)}
+                        style={({ pressed }) => [styles.subcategoryRow, pressed && styles.pressed]}
+                      >
+                        <ChevronRight
+                          size={18}
+                          color={colors.textMuted}
+                          style={expanded ? styles.expandedChevron : undefined}
+                        />
+                        <View style={styles.subcategoryCopy}>
+                          <Text style={styles.subcategoryTitle}>{subcategory.label}</Text>
+                          <Text style={styles.subcategoryCount}>
+                            {subcategory.expenses.length} {subcategory.expenses.length === 1 ? 'expense' : 'expenses'}
+                          </Text>
+                        </View>
+                        <Text style={styles.subcategoryTotal}>{formatExpenseTotal(subcategory.expenses)}</Text>
+                      </Pressable>
+
+                      {expanded ? (
+                        <View style={styles.expandedExpenses}>
+                          {subcategory.expenses.length ? subcategory.expenses.map((expense) => (
+                            <ExpenseRow
+                              key={expense.id}
+                              expense={expense}
+                              onPress={onSelectExpense}
+                              onPay={(item) => void handlePay(item)}
+                            />
+                          )) : <Text style={styles.emptySubcategory}>No expenses in this subcategory.</Text>}
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
           ))}
         </View>
-      ) : (
-        <Card style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>No matching bills</Text>
-          <Text style={styles.emptyText}>Try another filter or add an expense.</Text>
-        </Card>
       )}
     </Screen>
   );
@@ -162,7 +222,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  list: {
+  groupedList: {
     gap: spacing.md,
   },
   count: {
@@ -181,17 +241,135 @@ const styles = StyleSheet.create({
   errorText: {
     color: colors.danger,
   },
-  emptyCard: {
-    alignItems: 'center',
-    paddingVertical: spacing.xxl,
-    gap: spacing.sm,
+  categorySection: {
+    gap: 0,
   },
-  emptyTitle: {
+  categoryHeader: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    borderLeftWidth: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  categoryTitle: {
+    flex: 1,
     color: colors.text,
     fontSize: 18,
     fontWeight: '800',
   },
-  emptyText: {
+  categoryTotal: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '900',
+    textAlign: 'right',
+  },
+  subcategoryList: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  subcategoryRow: {
+    minHeight: 62,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingHorizontal: spacing.sm,
+  },
+  pressed: {
+    opacity: 0.72,
+  },
+  expandedChevron: {
+    transform: [{ rotate: '90deg' }],
+  },
+  subcategoryCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  subcategoryTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  subcategoryCount: {
     color: colors.textMuted,
+    fontSize: 11,
+  },
+  subcategoryTotal: {
+    maxWidth: 130,
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '800',
+    textAlign: 'right',
+  },
+  expandedExpenses: {
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingLeft: spacing.lg,
+  },
+  emptySubcategory: {
+    color: colors.textMuted,
+    fontSize: 13,
+    paddingVertical: spacing.sm,
   },
 });
+
+function groupExpenses(expenses: Expense[]): CategoryGroup[] {
+  const buckets = new Map<string, Expense[]>();
+  for (const expense of expenses) {
+    const resolved = resolveExpenseTaxonomy(expense.category);
+    const key = `${resolved.category}::${resolved.subcategory}`;
+    buckets.set(key, [...(buckets.get(key) ?? []), expense]);
+  }
+
+  const configuredGroups = EXPENSE_CATEGORIES.map((category) => {
+    const subcategories = category.subcategories.map((subcategory) => ({
+      label: subcategory.label,
+      expenses: buckets.get(`${category.label}::${subcategory.label}`) ?? [],
+    }));
+    return {
+      label: category.label,
+      color: category.color,
+      expenses: subcategories.flatMap((subcategory) => subcategory.expenses),
+      subcategories,
+    };
+  });
+
+  const otherGroups = new Map<string, Expense[]>();
+  for (const expense of expenses) {
+    const resolved = resolveExpenseTaxonomy(expense.category);
+    if (resolved.configured) continue;
+    otherGroups.set(resolved.subcategory, [...(otherGroups.get(resolved.subcategory) ?? []), expense]);
+  }
+
+  if (!otherGroups.size) return configuredGroups;
+  const subcategories = [...otherGroups.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([label, groupedExpenses]) => ({ label, expenses: groupedExpenses }));
+  return [
+    ...configuredGroups,
+    {
+      label: 'Other',
+      color: colors.textMuted,
+      expenses: subcategories.flatMap((subcategory) => subcategory.expenses),
+      subcategories,
+    },
+  ];
+}
+
+function formatExpenseTotal(expenses: Expense[]): string {
+  const totals = new Map<string, number>();
+  for (const expense of expenses) {
+    totals.set(expense.currency, (totals.get(expense.currency) ?? 0) + (expense.amount_cents ?? 0));
+  }
+  if (!totals.size) return formatCurrency(0, 'EUR');
+  return [...totals.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([currency, amount]) => formatCurrency(amount, currency))
+    .join(' + ');
+}

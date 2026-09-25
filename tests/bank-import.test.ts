@@ -8,7 +8,7 @@ const transaction: BankImportTransaction = {
   transaction_date: '2026-09-22',
   merchant: 'Pingo Doce',
   raw_description: 'COMPRA PINGO DOCE 1234',
-  category: 'Supermarket',
+  category: 'Mercado',
   amount_cents: 1234,
   currency: 'EUR',
   paid: true,
@@ -40,7 +40,7 @@ test('builds paid bank expense rows and excludes disabled transactions', () => {
     due_date: '2026-09-22',
     status: 'paid',
     source: 'bank',
-    category: 'Supermarket',
+    category: 'Mercado',
     notes: null,
     payment_parts_total: 1,
     payment_parts_paid: 1,
@@ -86,8 +86,8 @@ test('parses Millennium movements locally and ignores credits', () => {
   assert.equal(parsed.periodEnd, '2026-09-30');
   assert.equal(parsed.transactions.length, 2);
   assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents }) => ({ merchant, category, amount_cents })), [
-    { merchant: 'Pingo Doce', category: 'Supermarket', amount_cents: 1234 },
-    { merchant: 'SMAS de Almada', category: 'Utilities', amount_cents: 4305 },
+    { merchant: 'Pingo Doce', category: 'Mercado', amount_cents: 1234 },
+    { merchant: 'SMAS de Almada', category: 'Água', amount_cents: 4305 },
   ]);
 });
 
@@ -112,7 +112,7 @@ test('parses credit-card purchases and excludes refunds and repayments', () => {
   assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents, paid, settled_date }) => ({ merchant, category, amount_cents, paid, settled_date })), [
     { merchant: 'OpenAI', category: 'Subscriptions', amount_cents: 2000, paid: true, settled_date: '2026-09-04' },
     { merchant: 'Millennium BCP', category: 'Bank fees', amount_cents: 120, paid: true, settled_date: '2026-09-04' },
-    { merchant: 'Pingo Doce', category: 'Supermarket', amount_cents: 1500, paid: false, settled_date: null },
+    { merchant: 'Pingo Doce', category: 'Mercado', amount_cents: 1500, paid: false, settled_date: null },
   ]);
 });
 

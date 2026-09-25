@@ -200,7 +200,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
                 />
               </View>
               <Field label="Seller" value={transaction.merchant} onChangeText={(merchant) => updateTransaction(index, { merchant })} />
-              <Field label="Category" value={transaction.category} onChangeText={(category) => updateTransaction(index, { category })} />
+              <Field label="Subcategory" value={transaction.category} onChangeText={(category) => updateTransaction(index, { category })} />
               <View style={styles.valueRow}>
                 <View style={styles.valueField}>
                   <Field
