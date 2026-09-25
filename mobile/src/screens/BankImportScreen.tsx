@@ -91,16 +91,56 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
 
     setSaving(true);
     try {
-      const { data, error } = await supabase.from('expenses').upsert(rows, {
-        onConflict: 'user_id,bank_transaction_id',
-        ignoreDuplicates: true,
-      }).select('id');
-      if (error) throw error;
-      const imported = data?.length ?? 0;
-      const duplicates = rows.length - imported;
+      const transactionIds = rows.map((row) => row.bank_transaction_id);
+      const { data: existing, error: existingError } = await supabase
+        .from('expenses')
+        .select('bank_transaction_id')
+        .eq('user_id', userId)
+        .in('bank_transaction_id', transactionIds);
+      if (existingError) throw existingError;
+
+      const existingIds = new Set((existing ?? []).map((row) => row.bank_transaction_id as string));
+      const newRows = rows.filter((row) => !existingIds.has(row.bank_transaction_id));
+      if (newRows.length) {
+        const { error: insertError } = await supabase.from('expenses').insert(newRows);
+        if (insertError) throw insertError;
+      }
+
+      const existingRows = rows.filter((row) => existingIds.has(row.bank_transaction_id));
+      const refreshCardStatus = result?.statementType === 'credit_card';
+      const paidIds = refreshCardStatus
+        ? existingRows.filter((row) => row.status === 'paid').map((row) => row.bank_transaction_id)
+        : [];
+      const pendingIds = refreshCardStatus
+        ? existingRows.filter((row) => row.status === 'pending').map((row) => row.bank_transaction_id)
+        : [];
+      if (paidIds.length && result?.lastPaymentDate) {
+        const { error: paidError } = await supabase
+          .from('expenses')
+          .update({
+            status: 'paid',
+            payment_parts_paid: 1,
+            paid_at: `${result.lastPaymentDate}T12:00:00.000Z`,
+          })
+          .eq('user_id', userId)
+          .in('bank_transaction_id', paidIds);
+        if (paidError) throw paidError;
+      }
+      if (pendingIds.length) {
+        const { error: pendingError } = await supabase
+          .from('expenses')
+          .update({ status: 'pending', payment_parts_paid: 0, paid_at: null })
+          .eq('user_id', userId)
+          .in('bank_transaction_id', pendingIds);
+        if (pendingError) throw pendingError;
+      }
+
+      const imported = newRows.length;
+      const refreshed = refreshCardStatus ? existingRows.length : 0;
+      const duplicates = refreshCardStatus ? 0 : existingRows.length;
       Alert.alert(
         'Import complete',
-        `${imported} ${imported === 1 ? 'expense was' : 'expenses were'} added.${duplicates ? ` ${duplicates} duplicate ${duplicates === 1 ? 'was' : 'were'} skipped.` : ''}`,
+        `${imported} ${imported === 1 ? 'expense was' : 'expenses were'} added.${refreshed ? ` Payment status was refreshed for ${refreshed} existing ${refreshed === 1 ? 'expense' : 'expenses'}.` : ''}${duplicates ? ` ${duplicates} duplicate ${duplicates === 1 ? 'was' : 'were'} skipped.` : ''}`,
         [{ text: 'OK', onPress: () => { onImported(); onClose(); } }],
       );
     } catch (error) {
@@ -135,6 +175,9 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
             {result.periodStart || result.periodEnd ? (
               <Text style={styles.meta}>{result.periodStart ?? 'Unknown'} to {result.periodEnd ?? 'Unknown'}</Text>
             ) : null}
+            {result.statementType === 'credit_card' ? (
+              <Text style={styles.meta}>Last card payment: {result.lastPaymentDate ?? 'Not found'}</Text>
+            ) : null}
             <Text style={styles.meta}>{result.statementType === 'credit_card' ? 'Credit card' : 'Account'} · {transactions.length} expenses found · {includedCount} selected</Text>
           </Card>
 
@@ -143,6 +186,9 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
               <View style={styles.includeRow}>
                 <View style={styles.includeCopy}>
                   <Text style={styles.transactionNumber}>Transaction {index + 1}</Text>
+                  <Text style={[styles.paymentState, transaction.paid ? styles.paymentPaid : styles.paymentPending]}>
+                    {transaction.paid ? 'Paid' : 'Pending card balance'}
+                  </Text>
                   <Text style={styles.suggestion}>Seller and category suggested from the bank description</Text>
                 </View>
                 <Switch
@@ -200,6 +246,9 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
   transactionNumber: { color: colors.text, fontSize: 16, fontWeight: '800' },
   suggestion: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
+  paymentState: { fontSize: 12, fontWeight: '800' },
+  paymentPaid: { color: colors.primary },
+  paymentPending: { color: colors.warning },
   meta: { color: colors.textMuted, lineHeight: 20 },
   hint: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
   warning: { color: colors.warning, fontSize: 12, lineHeight: 18 },

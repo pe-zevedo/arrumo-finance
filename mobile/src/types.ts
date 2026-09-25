@@ -87,11 +87,14 @@ export interface BankImportTransaction {
   category: string;
   amount_cents: number;
   currency: string;
+  paid: boolean;
+  settled_date: string | null;
 }
 
 export interface BankImportResult {
   statementName: string | null;
   statementType: 'account' | 'credit_card';
+  lastPaymentDate: string | null;
   periodStart: string | null;
   periodEnd: string | null;
   transactions: BankImportTransaction[];

@@ -11,6 +11,8 @@ const transaction: BankImportTransaction = {
   category: 'Supermarket',
   amount_cents: 1234,
   currency: 'EUR',
+  paid: true,
+  settled_date: '2026-09-22',
 };
 
 test('prepares detected bank transactions for review', () => {
@@ -92,14 +94,17 @@ test('parses credit-card purchases and excludes refunds and repayments', () => {
     ['02-09-2026', '03-09-2026', 'CUSTO DE SERVICO INTERNACIONAL', '-', 1.2],
     ['03-09-2026', '03-09-2026', 'CRED 9120 AIRBNB', 'Visa', -10],
     ['04-09-2026', '04-09-2026', 'PAGAMENTO CARTAO CREDITO', '-', -100],
+    ['05-09-2026', '05-09-2026', 'COMPRA 9120 PINGO DOCE', 'Visa', 15],
   ];
 
   const parsed = parseMillenniumRows(rows, 'CARD.xlsx');
   assert.equal(parsed.statementType, 'credit_card');
-  assert.equal(parsed.transactions.length, 2);
-  assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents }) => ({ merchant, category, amount_cents })), [
-    { merchant: 'OpenAI', category: 'Subscriptions', amount_cents: 2000 },
-    { merchant: 'Millennium BCP', category: 'Bank fees', amount_cents: 120 },
+  assert.equal(parsed.lastPaymentDate, '2026-09-04');
+  assert.equal(parsed.transactions.length, 3);
+  assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents, paid, settled_date }) => ({ merchant, category, amount_cents, paid, settled_date })), [
+    { merchant: 'OpenAI', category: 'Subscriptions', amount_cents: 2000, paid: true, settled_date: '2026-09-04' },
+    { merchant: 'Millennium BCP', category: 'Bank fees', amount_cents: 120, paid: true, settled_date: '2026-09-04' },
+    { merchant: 'Pingo Doce', category: 'Supermarket', amount_cents: 1500, paid: false, settled_date: null },
   ]);
 });
 

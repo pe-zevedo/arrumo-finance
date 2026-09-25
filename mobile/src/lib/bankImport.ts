@@ -6,6 +6,22 @@ export interface ReviewedBankTransaction extends BankImportTransaction {
   amountInput: string;
 }
 
+export interface BankExpenseRow {
+  user_id: string;
+  creditor: string;
+  amount_cents: number;
+  currency: string;
+  due_date: string;
+  status: 'paid' | 'pending';
+  source: 'bank';
+  category: string;
+  notes: string | null;
+  payment_parts_total: 1;
+  payment_parts_paid: 0 | 1;
+  bank_transaction_id: string;
+  paid_at: string | null;
+}
+
 interface MerchantSuggestion {
   merchant: string;
   category: string;
@@ -129,7 +145,7 @@ export function bankExpenseRows(
   userId: string,
   transactions: ReviewedBankTransaction[],
   parseAmount: (value: string) => number | null,
-): Record<string, unknown>[] {
+): BankExpenseRow[] {
   return transactions
     .filter((transaction) => transaction.included)
     .map((transaction) => ({ transaction, amountCents: parseAmount(transaction.amountInput) }))
@@ -141,20 +157,20 @@ export function bankExpenseRows(
       && amountCents > 0
       && /^[A-Z]{3}$/.test(transaction.currency.toUpperCase())
     ))
-    .map(({ transaction, amountCents }) => ({
+    .map(({ transaction, amountCents }): BankExpenseRow => ({
       user_id: userId,
       creditor: transaction.merchant.trim(),
-      amount_cents: amountCents,
+      amount_cents: amountCents as number,
       currency: transaction.currency.toUpperCase(),
       due_date: transaction.transaction_date,
-      status: 'paid',
+      status: transaction.paid ? 'paid' : 'pending',
       source: 'bank',
       category: transaction.category.trim(),
       notes: transaction.raw_description.trim() || null,
       payment_parts_total: 1,
-      payment_parts_paid: 1,
+      payment_parts_paid: transaction.paid ? 1 : 0,
       bank_transaction_id: transaction.bank_transaction_id,
-      paid_at: `${transaction.transaction_date}T12:00:00.000Z`,
+      paid_at: transaction.settled_date ? `${transaction.settled_date}T12:00:00.000Z` : null,
     }));
 }
 
@@ -171,6 +187,7 @@ function parseMovementRows(
   const occurrences = new Map<string, number>();
   const transactions: BankImportTransaction[] = [];
   const amountColumn = statementType === 'credit_card' ? 4 : 3;
+  const lastPaymentDate = statementType === 'credit_card' ? latestCardPaymentDate(rows, headerIndex, amountColumn) : null;
 
   for (const row of rows.slice(headerIndex + 1)) {
     const amount = parseAmount(row[amountColumn]);
@@ -190,6 +207,7 @@ function parseMovementRows(
     const signature = identityParts.join('|');
     const occurrence = (occurrences.get(signature) ?? 0) + 1;
     occurrences.set(signature, occurrence);
+    const paid = statementType === 'account' || (lastPaymentDate !== null && transactionDate <= lastPaymentDate);
     transactions.push({
       bank_transaction_id: `millennium-${stableHash(`${signature}|${occurrence}`)}`,
       transaction_date: transactionDate,
@@ -198,16 +216,31 @@ function parseMovementRows(
       category: suggestion.category,
       amount_cents: amountCents,
       currency,
+      paid,
+      settled_date: statementType === 'account' ? transactionDate : paid ? lastPaymentDate : null,
     });
   }
 
   return {
     statementName: cleanText(fileName) || 'Millennium account movements',
     statementType,
+    lastPaymentDate,
     periodStart,
     periodEnd,
     transactions,
   };
+}
+
+function latestCardPaymentDate(rows: unknown[][], headerIndex: number, amountColumn: number): string | null {
+  let latest: string | null = null;
+  for (const row of rows.slice(headerIndex + 1)) {
+    const description = normalized(row[2]);
+    const amount = parseAmount(row[amountColumn]);
+    if (amount === null || amount >= 0 || !description.includes('pagamento cartao')) continue;
+    const paymentDate = parseWorkbookDate(row[1]) ?? parseWorkbookDate(row[0]);
+    if (paymentDate && (latest === null || paymentDate > latest)) latest = paymentDate;
+  }
+  return latest;
 }
 
 function isAccountMovementHeader(row: unknown[]): boolean {
