@@ -43,6 +43,15 @@ export function forecastSuggestions(
   ]));
 }
 
+export function latestForecastSuggestion(
+  expenses: Expense[],
+  subcategory: string,
+  forecastMonthStart: string,
+  customSubcategories: CustomExpenseSubcategory[] = [],
+): number {
+  return latestMonthlyTotal(expenses, subcategory, forecastMonthStart, customSubcategories);
+}
+
 export function forecastsForMonth(forecasts: ExpenseForecast[], month: string): ExpenseForecast[] {
   return forecasts.filter((forecast) => forecast.month_start.startsWith(month));
 }

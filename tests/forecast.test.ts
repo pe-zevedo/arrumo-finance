@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   forecastSuggestions,
+  latestForecastSuggestion,
   monthStartAtOffset,
   nextMonthStart,
 } from '../mobile/src/lib/forecast.ts';
@@ -28,6 +29,14 @@ test('averages variable expenses across the previous three populated months', ()
 test('moves forecast months cleanly across year boundaries', () => {
   assert.equal(monthStartAtOffset('2026-12-01', 1), '2027-01-01');
   assert.equal(nextMonthStart(new Date(2026, 11, 20)), '2027-01-01');
+});
+
+test('suggests the latest monthly total for an added existing subcategory', () => {
+  const suggestion = latestForecastSuggestion([
+    expense({ id: 'pet-a', expense_date: '2026-09-02', category: 'Pet', amount_cents: 4_000 }),
+    expense({ id: 'pet-b', expense_date: '2026-09-18', category: 'Pet', amount_cents: 6_000 }),
+  ], 'Pet', '2026-10-01');
+  assert.equal(suggestion, 10_000);
 });
 
 function expense(overrides: Partial<Expense> = {}): Expense {
