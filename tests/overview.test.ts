@@ -6,6 +6,7 @@ import {
   totalsBySource,
 } from '../mobile/src/lib/overview.ts';
 import type { DivisionRule, Expense, IncomeSource } from '../mobile/src/types.ts';
+import type { ExpenseForecast } from '../mobile/src/types.ts';
 
 test('groups a credit-card purchase by transaction month instead of payment month', () => {
   const cardPurchase = expense({
@@ -43,7 +44,19 @@ test('shows the allocated amount and only the exceeded spending in red', () => {
     spentCents: 110_000,
     withinCents: 100_000,
     exceededCents: 10_000,
+    forecastCents: 0,
   });
+});
+
+test('aggregates the saved forecast into its allocation category', () => {
+  const comparisons = allocationComparisons(
+    [],
+    [divisionRule({ label: 'Necessidades Básicas', allocation_bps: 5500 })],
+    [salary(200_000)],
+    '2026-10',
+    [forecast({ subcategory: 'Carro', amount_cents: 25_000 })],
+  );
+  assert.equal(comparisons[0]?.forecastCents, 25_000);
 });
 
 function expense(overrides: Partial<Expense> = {}): Expense {
@@ -104,5 +117,19 @@ function salary(amountCents: number): IncomeSource {
     notes: null,
     created_at: '2026-09-01T00:00:00.000Z',
     updated_at: '2026-09-01T00:00:00.000Z',
+  };
+}
+
+function forecast(overrides: Partial<ExpenseForecast> = {}): ExpenseForecast {
+  return {
+    id: 'forecast',
+    user_id: 'user',
+    month_start: '2026-10-01',
+    subcategory: 'Mercado',
+    amount_cents: 10_000,
+    currency: 'EUR',
+    created_at: '2026-09-25T00:00:00.000Z',
+    updated_at: '2026-09-25T00:00:00.000Z',
+    ...overrides,
   };
 }

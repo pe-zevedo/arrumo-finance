@@ -75,6 +75,17 @@ export interface DivisionRule {
   updated_at: string;
 }
 
+export interface ExpenseForecast {
+  id: string;
+  user_id: string;
+  month_start: string;
+  subcategory: string;
+  amount_cents: number;
+  currency: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface GmailConnectionStatus {
   connected: boolean;
   email_address: string | null;

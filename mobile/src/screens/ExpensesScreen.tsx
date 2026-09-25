@@ -7,6 +7,7 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
 import { ExpenseRow } from '../components/ExpenseRow';
+import { ExpenseForecastEditor } from '../components/ExpenseForecastEditor';
 import { Field } from '../components/Field';
 import { Screen } from '../components/Screen';
 import { SegmentedControl } from '../components/SegmentedControl';
@@ -19,6 +20,7 @@ import { colors, spacing } from '../theme';
 import type { Expense } from '../types';
 
 type Filter = 'all' | 'open' | 'paid' | 'review';
+type ExpensesView = 'expenses' | 'forecast';
 
 interface SubcategoryGroup {
   label: string;
@@ -33,15 +35,18 @@ interface CategoryGroup {
 }
 
 interface ExpensesScreenProps {
+  userId: string;
   refreshSignal: number;
+  onChanged: () => void;
   onSelectExpense: (expense: Expense) => void;
   onAdd: () => void;
   onBankImport: () => void;
   onEmail: () => void;
 }
 
-export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankImport, onEmail }: ExpensesScreenProps) {
+export function ExpensesScreen({ userId, refreshSignal, onChanged, onSelectExpense, onAdd, onBankImport, onEmail }: ExpensesScreenProps) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [view, setView] = useState<ExpensesView>('expenses');
   const [filter, setFilter] = useState<Filter>('all');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
@@ -116,96 +121,116 @@ export function ExpensesScreen({ refreshSignal, onSelectExpense, onAdd, onBankIm
   return (
     <Screen
       title="Expenses"
-      subtitle="Browse spending totals by category and subcategory."
+      subtitle={view === 'expenses' ? 'Browse spending totals by category and subcategory.' : 'Set the monthly expense forecast.'}
       refreshing={refreshing}
       onRefresh={() => void load(true)}
     >
-      <View style={styles.actionsRow}>
-        <Button label="Add expense" onPress={onAdd} icon={<Plus size={18} color="#FFFFFF" />} style={styles.actionButton} />
-        <Button label="Scan email" onPress={onEmail} variant="secondary" icon={<Mail size={18} color={colors.text} />} style={styles.actionButton} />
-      </View>
-      <Button
-        label="Import bank XLSX"
-        onPress={onBankImport}
-        variant="secondary"
-        icon={<Landmark size={18} color={colors.text} />}
-      />
-      <Field label="Search" value={search} onChangeText={setSearch} placeholder="Company, subcategory, subject or description" />
       <SegmentedControl
-        value={filter}
-        onChange={setFilter}
+        value={view}
+        onChange={setView}
         options={[
-          { label: 'All', value: 'all' },
-          { label: 'Open', value: 'open' },
-          { label: 'Paid', value: 'paid' },
-          { label: 'Review', value: 'review' },
+          { label: 'Expenses', value: 'expenses' },
+          { label: 'Forecast', value: 'forecast' },
         ]}
       />
-
-      {loading ? (
-        <View style={styles.loader}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
-      ) : error ? (
-        <Card style={styles.errorCard}>
-          <Text style={styles.errorTitle}>Could not load bills</Text>
-          <Text style={styles.errorText}>{error}</Text>
-        </Card>
+      {view === 'forecast' ? (
+        <ExpenseForecastEditor
+          userId={userId}
+          expenses={expenses}
+          customSubcategories={customSubcategories}
+          refreshSignal={refreshSignal}
+          onChanged={onChanged}
+        />
       ) : (
-        <View style={styles.groupedList}>
-          <Text style={styles.count}>{filtered.length} {filtered.length === 1 ? 'expense' : 'expenses'}</Text>
-          {grouped.map((category) => (
-            <View key={category.label} style={styles.categorySection}>
-              <View style={[styles.categoryHeader, { borderLeftColor: category.color }]}>
-                <Text style={styles.categoryTitle}>{category.label}</Text>
-                <Text style={styles.categoryTotal}>{formatExpenseTotal(category.expenses)}</Text>
-              </View>
+        <>
+          <View style={styles.actionsRow}>
+            <Button label="Add expense" onPress={onAdd} icon={<Plus size={18} color="#FFFFFF" />} style={styles.actionButton} />
+            <Button label="Scan email" onPress={onEmail} variant="secondary" icon={<Mail size={18} color={colors.text} />} style={styles.actionButton} />
+          </View>
+          <Button
+            label="Import bank XLSX"
+            onPress={onBankImport}
+            variant="secondary"
+            icon={<Landmark size={18} color={colors.text} />}
+          />
+          <Field label="Search" value={search} onChangeText={setSearch} placeholder="Company, subcategory, subject or description" />
+          <SegmentedControl
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { label: 'All', value: 'all' },
+              { label: 'Open', value: 'open' },
+              { label: 'Paid', value: 'paid' },
+              { label: 'Review', value: 'review' },
+            ]}
+          />
 
-              <View style={styles.subcategoryList}>
-                {category.subcategories.map((subcategory) => {
-                  const key = `${category.label}::${subcategory.label}`;
-                  const expanded = expandedSubcategory === key;
-                  return (
-                    <View key={key}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded }}
-                        onPress={() => setExpandedSubcategory(expanded ? null : key)}
-                        style={({ pressed }) => [styles.subcategoryRow, pressed && styles.pressed]}
-                      >
-                        <ChevronRight
-                          size={18}
-                          color={colors.textMuted}
-                          style={expanded ? styles.expandedChevron : undefined}
-                        />
-                        <View style={styles.subcategoryCopy}>
-                          <Text style={styles.subcategoryTitle}>{subcategory.label}</Text>
-                          <Text style={styles.subcategoryCount}>
-                            {subcategory.expenses.length} {subcategory.expenses.length === 1 ? 'expense' : 'expenses'}
-                          </Text>
-                        </View>
-                        <Text style={styles.subcategoryTotal}>{formatExpenseTotal(subcategory.expenses)}</Text>
-                      </Pressable>
-
-                      {expanded ? (
-                        <View style={styles.expandedExpenses}>
-                          {subcategory.expenses.length ? subcategory.expenses.map((expense) => (
-                            <ExpenseRow
-                              key={expense.id}
-                              expense={expense}
-                              onPress={onSelectExpense}
-                              onPay={(item) => void handlePay(item)}
-                            />
-                          )) : <Text style={styles.emptySubcategory}>No expenses in this subcategory.</Text>}
-                        </View>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </View>
+          {loading ? (
+            <View style={styles.loader}>
+              <ActivityIndicator color={colors.primary} />
             </View>
-          ))}
-        </View>
+          ) : error ? (
+            <Card style={styles.errorCard}>
+              <Text style={styles.errorTitle}>Could not load bills</Text>
+              <Text style={styles.errorText}>{error}</Text>
+            </Card>
+          ) : (
+            <View style={styles.groupedList}>
+              <Text style={styles.count}>{filtered.length} {filtered.length === 1 ? 'expense' : 'expenses'}</Text>
+              {grouped.map((category) => (
+                <View key={category.label} style={styles.categorySection}>
+                  <View style={[styles.categoryHeader, { borderLeftColor: category.color }]}>
+                    <Text style={styles.categoryTitle}>{category.label}</Text>
+                    <Text style={styles.categoryTotal}>{formatExpenseTotal(category.expenses)}</Text>
+                  </View>
+
+                  <View style={styles.subcategoryList}>
+                    {category.subcategories.map((subcategory) => {
+                      const key = `${category.label}::${subcategory.label}`;
+                      const expanded = expandedSubcategory === key;
+                      return (
+                        <View key={key}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{ expanded }}
+                            onPress={() => setExpandedSubcategory(expanded ? null : key)}
+                            style={({ pressed }) => [styles.subcategoryRow, pressed && styles.pressed]}
+                          >
+                            <ChevronRight
+                              size={18}
+                              color={colors.textMuted}
+                              style={expanded ? styles.expandedChevron : undefined}
+                            />
+                            <View style={styles.subcategoryCopy}>
+                              <Text style={styles.subcategoryTitle}>{subcategory.label}</Text>
+                              <Text style={styles.subcategoryCount}>
+                                {subcategory.expenses.length} {subcategory.expenses.length === 1 ? 'expense' : 'expenses'}
+                              </Text>
+                            </View>
+                            <Text style={styles.subcategoryTotal}>{formatExpenseTotal(subcategory.expenses)}</Text>
+                          </Pressable>
+
+                          {expanded ? (
+                            <View style={styles.expandedExpenses}>
+                              {subcategory.expenses.length ? subcategory.expenses.map((expense) => (
+                                <ExpenseRow
+                                  key={expense.id}
+                                  expense={expense}
+                                  onPress={onSelectExpense}
+                                  onPay={(item) => void handlePay(item)}
+                                />
+                              )) : <Text style={styles.emptySubcategory}>No expenses in this subcategory.</Text>}
+                            </View>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
+        </>
       )}
     </Screen>
   );

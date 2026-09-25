@@ -1,7 +1,7 @@
 import { DEFAULT_DIVISION_ALLOCATIONS } from './division.ts';
 import { resolveExpenseTaxonomy, normalizeExpenseLabel, type CustomExpenseSubcategory } from './expenseTaxonomy.ts';
 import { incomeTotalsByCurrency } from './income.ts';
-import type { DivisionRule, Expense, IncomeSource } from '../types.ts';
+import type { DivisionRule, Expense, ExpenseForecast, IncomeSource } from '../types.ts';
 
 export type OverviewSource = 'bpi' | 'millennium' | 'other';
 
@@ -12,6 +12,7 @@ export interface AllocationComparison {
   spentCents: number;
   withinCents: number;
   exceededCents: number;
+  forecastCents: number;
 }
 
 const fallbackColors = DEFAULT_DIVISION_ALLOCATIONS.map((allocation) => allocation.color);
@@ -64,6 +65,7 @@ export function allocationComparisons(
   rules: DivisionRule[],
   income: IncomeSource[],
   month: string,
+  forecasts: ExpenseForecast[] = [],
   customSubcategories: CustomExpenseSubcategory[] = [],
 ): AllocationComparison[] {
   const monthStart = `${month}-01`;
@@ -84,6 +86,13 @@ export function allocationComparisons(
         return matches ? sum + (expense.amount_cents ?? 0) : sum;
       }, 0);
       const allocatedCents = Math.round(expectedIncomeCents * rule.allocation_bps / 10000);
+      const forecastCents = forecasts.reduce((sum, forecast) => {
+        if (!forecast.month_start.startsWith(month) || forecast.currency !== 'EUR') return sum;
+        const taxonomy = resolveExpenseTaxonomy(forecast.subcategory, customSubcategories);
+        const matches = normalizeExpenseLabel(taxonomy.category) === normalizedRule
+          || normalizeExpenseLabel(forecast.subcategory) === normalizedRule;
+        return matches ? sum + forecast.amount_cents : sum;
+      }, 0);
       return {
         label: rule.label,
         color: DEFAULT_DIVISION_ALLOCATIONS.find((allocation) => allocation.label === rule.label)?.color
@@ -92,6 +101,7 @@ export function allocationComparisons(
         spentCents,
         withinCents: Math.min(spentCents, allocatedCents),
         exceededCents: Math.max(0, spentCents - allocatedCents),
+        forecastCents,
       };
     });
 }

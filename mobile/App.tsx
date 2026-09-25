@@ -64,7 +64,9 @@ function FinanceApp({ session }: { session: Session }) {
         {tab === 'overview' ? <OverviewScreen refreshSignal={refreshSignal} /> : null}
         {tab === 'expenses' ? (
           <ExpensesScreen
+            userId={session.user.id}
             refreshSignal={refreshSignal}
+            onChanged={notifyChanged}
             onSelectExpense={setSelectedExpense}
             onAdd={() => setAddExpenseOpen(true)}
             onBankImport={() => setBankImportOpen(true)}
