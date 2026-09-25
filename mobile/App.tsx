@@ -70,7 +70,7 @@ function FinanceApp({ session }: { session: Session }) {
           />
         ) : null}
         {tab === 'income' ? <PersonalIncomeScreen userId={session.user.id} refreshSignal={refreshSignal} onChanged={notifyChanged} /> : null}
-        {tab === 'division' ? <PersonalDivisionScreen refreshSignal={refreshSignal} /> : null}
+        {tab === 'division' ? <PersonalDivisionScreen userId={session.user.id} refreshSignal={refreshSignal} /> : null}
 
         <BottomNav value={tab} onChange={setTab} />
 
