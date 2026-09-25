@@ -13,7 +13,7 @@ export interface BankExpenseRow {
   amount_cents: number;
   currency: string;
   due_date: string;
-  status: 'paid' | 'pending';
+  status: 'paid' | 'pending' | 'overdue';
   source: 'bank';
   category: string;
   notes: string | null;
@@ -21,6 +21,12 @@ export interface BankExpenseRow {
   payment_parts_paid: 0 | 1;
   bank_transaction_id: string;
   paid_at: string | null;
+}
+
+export interface BankExpenseOptions {
+  statementType: BankImportResult['statementType'];
+  cardPaymentDate?: string | null;
+  today?: string;
 }
 
 interface MerchantSuggestion {
@@ -147,7 +153,12 @@ export function bankExpenseRows(
   userId: string,
   transactions: ReviewedBankTransaction[],
   parseAmount: (value: string) => number | null,
+  options: BankExpenseOptions,
 ): BankExpenseRow[] {
+  const today = options.today ?? new Date().toISOString().slice(0, 10);
+  const cardPaymentDate = options.cardPaymentDate && validIsoDate(options.cardPaymentDate)
+    ? options.cardPaymentDate
+    : null;
   return transactions
     .filter((transaction) => transaction.included)
     .map((transaction) => ({ transaction, amountCents: parseAmount(transaction.amountInput) }))
@@ -158,22 +169,31 @@ export function bankExpenseRows(
       && amountCents !== null
       && amountCents > 0
       && /^[A-Z]{3}$/.test(transaction.currency.toUpperCase())
+      && (options.statementType !== 'credit_card' || transaction.paid || cardPaymentDate !== null)
     ))
-    .map(({ transaction, amountCents }): BankExpenseRow => ({
-      user_id: userId,
-      creditor: transaction.merchant.trim(),
-      amount_cents: amountCents as number,
-      currency: transaction.currency.toUpperCase(),
-      due_date: transaction.transaction_date,
-      status: transaction.paid ? 'paid' : 'pending',
-      source: 'bank',
-      category: transaction.category.trim(),
-      notes: transaction.descriptionInput.trim() || null,
-      payment_parts_total: 1,
-      payment_parts_paid: transaction.paid ? 1 : 0,
-      bank_transaction_id: transaction.bank_transaction_id,
-      paid_at: transaction.settled_date ? `${transaction.settled_date}T12:00:00.000Z` : null,
-    }));
+    .map(({ transaction, amountCents }): BankExpenseRow => {
+      const dueDate = options.statementType === 'credit_card'
+        ? transaction.paid
+          ? (transaction.settled_date ?? transaction.transaction_date)
+          : cardPaymentDate as string
+        : transaction.transaction_date;
+      const status = transaction.paid ? 'paid' : dueDate < today ? 'overdue' : 'pending';
+      return {
+        user_id: userId,
+        creditor: transaction.merchant.trim(),
+        amount_cents: amountCents as number,
+        currency: transaction.currency.toUpperCase(),
+        due_date: dueDate,
+        status,
+        source: 'bank',
+        category: transaction.category.trim(),
+        notes: transaction.descriptionInput.trim() || null,
+        payment_parts_total: 1,
+        payment_parts_paid: transaction.paid ? 1 : 0,
+        bank_transaction_id: transaction.bank_transaction_id,
+        paid_at: transaction.settled_date ? `${transaction.settled_date}T12:00:00.000Z` : null,
+      };
+    });
 }
 
 function parseMovementRows(

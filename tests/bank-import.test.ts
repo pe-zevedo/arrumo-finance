@@ -30,7 +30,10 @@ test('builds paid bank expense rows and excludes disabled transactions', () => {
     { ...transaction, bank_transaction_id: 'bank-2', merchant: 'Zara' },
   ]);
   reviewed[1]!.included = false;
-  const rows = bankExpenseRows('user-1', reviewed, (value) => Math.round(Number(value.replace(',', '.')) * 100));
+  const rows = bankExpenseRows('user-1', reviewed, (value) => Math.round(Number(value.replace(',', '.')) * 100), {
+    statementType: 'account',
+    today: '2026-09-25',
+  });
   assert.equal(rows.length, 1);
   assert.deepEqual(rows[0], {
     user_id: 'user-1',
@@ -52,7 +55,10 @@ test('builds paid bank expense rows and excludes disabled transactions', () => {
 test('saves only the description entered by the user', () => {
   const reviewed = reviewTransactions([transaction]);
   reviewed[0]!.descriptionInput = 'Weekly groceries';
-  const rows = bankExpenseRows('user-1', reviewed, (value) => Math.round(Number(value.replace(',', '.')) * 100));
+  const rows = bankExpenseRows('user-1', reviewed, (value) => Math.round(Number(value.replace(',', '.')) * 100), {
+    statementType: 'account',
+    today: '2026-09-25',
+  });
   assert.equal(rows[0]?.notes, 'Weekly groceries');
 });
 
@@ -65,7 +71,29 @@ test('rejects impossible ISO calendar dates', () => {
 test('does not build expense rows with a zero value', () => {
   const reviewed = reviewTransactions([transaction]);
   reviewed[0]!.amountInput = '0';
-  assert.deepEqual(bankExpenseRows('user-1', reviewed, () => 0), []);
+  assert.deepEqual(bankExpenseRows('user-1', reviewed, () => 0, {
+    statementType: 'account',
+    today: '2026-09-25',
+  }), []);
+});
+
+test('uses the card payment date for active and overdue purchases', () => {
+  const reviewed = reviewTransactions([{ ...transaction, paid: false, settled_date: null }]);
+  const active = bankExpenseRows('user-1', reviewed, () => 1234, {
+    statementType: 'credit_card',
+    cardPaymentDate: '2026-10-18',
+    today: '2026-09-25',
+  });
+  assert.equal(active[0]?.due_date, '2026-10-18');
+  assert.equal(active[0]?.status, 'pending');
+
+  const overdue = bankExpenseRows('user-1', reviewed, () => 1234, {
+    statementType: 'credit_card',
+    cardPaymentDate: '2026-09-20',
+    today: '2026-09-25',
+  });
+  assert.equal(overdue[0]?.due_date, '2026-09-20');
+  assert.equal(overdue[0]?.status, 'overdue');
 });
 
 test('parses Millennium movements locally and ignores credits', () => {

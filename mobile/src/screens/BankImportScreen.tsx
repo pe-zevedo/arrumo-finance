@@ -15,7 +15,7 @@ import {
   validIsoDate,
   type ReviewedBankTransaction,
 } from '../lib/bankImport';
-import { parseMoneyToCents } from '../lib/format';
+import { parseMoneyToCents, parsePtDate, todayIso } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { useExpenseSubcategories } from '../lib/useExpenseSubcategories';
 import { colors, spacing } from '../theme';
@@ -34,6 +34,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<BankImportResult | null>(null);
   const [transactions, setTransactions] = useState<ReviewedBankTransaction[]>([]);
+  const [cardPaymentDate, setCardPaymentDate] = useState('');
   const { customSubcategories, addCustomSubcategory } = useExpenseSubcategories();
 
   const includedCount = useMemo(
@@ -66,6 +67,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
       const parsed = parseMillenniumWorkbook(base64, asset.name);
       setResult(parsed);
       setTransactions(reviewTransactions(parsed.transactions));
+      setCardPaymentDate('');
     } catch (error) {
       Alert.alert('Could not read Millennium file', error instanceof Error ? error.message : 'Choose another XLSX export.');
     } finally {
@@ -86,7 +88,17 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
       return;
     }
 
-    const rows = bankExpenseRows(userId, transactions, parseMoneyToCents);
+    const parsedCardPaymentDate = result?.statementType === 'credit_card' ? parsePtDate(cardPaymentDate) : null;
+    if (result?.statementType === 'credit_card' && !parsedCardPaymentDate) {
+      Alert.alert('Invalid payment date', 'Enter the credit card payment date using DD/MM/YYYY.');
+      return;
+    }
+
+    const rows = bankExpenseRows(userId, transactions, parseMoneyToCents, {
+      statementType: result?.statementType ?? 'account',
+      cardPaymentDate: parsedCardPaymentDate,
+      today: todayIso(),
+    });
     if (rows.length !== selected.length) {
       Alert.alert('Review invalid fields', 'Every included transaction needs a seller, category, valid YYYY-MM-DD date and an amount greater than zero.');
       return;
@@ -114,8 +126,11 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
       const paidIds = refreshCardStatus
         ? existingRows.filter((row) => row.status === 'paid').map((row) => row.bank_transaction_id)
         : [];
-      const pendingIds = refreshCardStatus
+      const activeIds = refreshCardStatus
         ? existingRows.filter((row) => row.status === 'pending').map((row) => row.bank_transaction_id)
+        : [];
+      const overdueIds = refreshCardStatus
+        ? existingRows.filter((row) => row.status === 'overdue').map((row) => row.bank_transaction_id)
         : [];
       if (paidIds.length && result?.lastPaymentDate) {
         const { error: paidError } = await supabase
@@ -124,18 +139,27 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
             status: 'paid',
             payment_parts_paid: 1,
             paid_at: `${result.lastPaymentDate}T12:00:00.000Z`,
+            due_date: result.lastPaymentDate,
           })
           .eq('user_id', userId)
           .in('bank_transaction_id', paidIds);
         if (paidError) throw paidError;
       }
-      if (pendingIds.length) {
+      if (activeIds.length) {
         const { error: pendingError } = await supabase
           .from('expenses')
-          .update({ status: 'pending', payment_parts_paid: 0, paid_at: null })
+          .update({ status: 'pending', payment_parts_paid: 0, paid_at: null, due_date: parsedCardPaymentDate })
           .eq('user_id', userId)
-          .in('bank_transaction_id', pendingIds);
+          .in('bank_transaction_id', activeIds);
         if (pendingError) throw pendingError;
+      }
+      if (overdueIds.length) {
+        const { error: overdueError } = await supabase
+          .from('expenses')
+          .update({ status: 'overdue', payment_parts_paid: 0, paid_at: null, due_date: parsedCardPaymentDate })
+          .eq('user_id', userId)
+          .in('bank_transaction_id', overdueIds);
+        if (overdueError) throw overdueError;
       }
 
       const imported = newRows.length;
@@ -179,7 +203,18 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
               <Text style={styles.meta}>{result.periodStart ?? 'Unknown'} to {result.periodEnd ?? 'Unknown'}</Text>
             ) : null}
             {result.statementType === 'credit_card' ? (
-              <Text style={styles.meta}>Last card payment: {result.lastPaymentDate ?? 'Not found'}</Text>
+              <>
+                <Text style={styles.meta}>Last card payment found in file: {result.lastPaymentDate ?? 'Not found'}</Text>
+                <Field
+                  label="Credit card payment date"
+                  value={cardPaymentDate}
+                  onChangeText={setCardPaymentDate}
+                  placeholder="DD/MM/YYYY"
+                  keyboardType="numbers-and-punctuation"
+                  hint="Unpaid purchases stay active until this date and become overdue only after it passes."
+                  error={cardPaymentDate && !parsePtDate(cardPaymentDate) ? 'Use DD/MM/YYYY.' : null}
+                />
+              </>
             ) : null}
             <Text style={styles.meta}>{result.statementType === 'credit_card' ? 'Credit card' : 'Account'} · {transactions.length} expenses found · {includedCount} selected</Text>
           </Card>
@@ -189,8 +224,15 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
               <View style={styles.includeRow}>
                 <View style={styles.includeCopy}>
                   <Text style={styles.transactionNumber}>Transaction {index + 1}</Text>
-                  <Text style={[styles.paymentState, transaction.paid ? styles.paymentPaid : styles.paymentPending]}>
-                    {transaction.paid ? 'Paid' : 'Pending card balance'}
+                  <Text style={[
+                    styles.paymentState,
+                    transaction.paid
+                      ? styles.paymentPaid
+                      : cardImportState(transaction.paid, cardPaymentDate) === 'overdue'
+                        ? styles.paymentOverdue
+                        : styles.paymentPending,
+                  ]}>
+                    {cardImportStateLabel(result.statementType, transaction.paid, cardPaymentDate)}
                   </Text>
                   <Text style={styles.suggestion}>Seller and category suggested from the bank description</Text>
                 </View>
@@ -247,7 +289,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
           )}
 
           {transactions.length ? <Button label={`Import ${includedCount} expenses`} onPress={() => void save()} loading={saving} disabled={!includedCount} /> : null}
-          <Button label="Choose another XLSX" onPress={() => { setResult(null); setTransactions([]); }} variant="secondary" />
+          <Button label="Choose another XLSX" onPress={() => { setResult(null); setTransactions([]); setCardPaymentDate(''); }} variant="secondary" />
         </>
       )}
     </Screen>
@@ -266,6 +308,7 @@ const styles = StyleSheet.create({
   paymentState: { fontSize: 12, fontWeight: '800' },
   paymentPaid: { color: colors.primary },
   paymentPending: { color: colors.warning },
+  paymentOverdue: { color: colors.danger },
   meta: { color: colors.textMuted, lineHeight: 20 },
   hint: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
   warning: { color: colors.warning, fontSize: 12, lineHeight: 18 },
@@ -287,4 +330,22 @@ function readableError(error: unknown): string {
     if (details.length) return details.join('\n');
   }
   return 'Please try again.';
+}
+
+function cardImportState(paid: boolean, paymentDateInput: string): 'paid' | 'pending' | 'overdue' {
+  if (paid) return 'paid';
+  const paymentDate = parsePtDate(paymentDateInput);
+  return paymentDate && paymentDate < todayIso() ? 'overdue' : 'pending';
+}
+
+function cardImportStateLabel(
+  statementType: BankImportResult['statementType'],
+  paid: boolean,
+  paymentDateInput: string,
+): string {
+  if (statementType !== 'credit_card') return 'Paid';
+  if (paid) return 'Paid';
+  const paymentDate = parsePtDate(paymentDateInput);
+  if (!paymentDate) return 'Payment date required';
+  return paymentDate < todayIso() ? 'Overdue' : `Active until ${paymentDateInput}`;
 }
