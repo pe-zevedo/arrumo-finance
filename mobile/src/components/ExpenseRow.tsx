@@ -16,7 +16,9 @@ interface ExpenseRowProps {
 export function ExpenseRow({ expense, onPress, onPay }: ExpenseRowProps) {
   const status = effectiveStatus(expense);
   const remaining = remainingCents(expense);
-  const amount = remaining === null ? formatCurrency(expense.amount_cents, expense.currency) : formatCurrency(remaining, expense.currency);
+  const amount = status === 'paid' || remaining === null
+    ? formatCurrency(expense.amount_cents, expense.currency)
+    : formatCurrency(remaining, expense.currency);
   const canPay = Boolean(onPay) && isPayable(expense);
   const subcategory = resolveExpenseTaxonomy(expense.category).subcategory;
 
