@@ -104,7 +104,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
         [{ text: 'OK', onPress: () => { onImported(); onClose(); } }],
       );
     } catch (error) {
-      Alert.alert('Could not import expenses', error instanceof Error ? error.message : 'Please try again.');
+      Alert.alert('Could not import expenses', readableError(error));
     } finally {
       setSaving(false);
     }
@@ -209,3 +209,14 @@ const styles = StyleSheet.create({
   rawDescription: { color: colors.textMuted, fontSize: 12, lineHeight: 17 },
   emptyCard: { gap: spacing.sm, alignItems: 'center' },
 });
+
+function readableError(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object') {
+    const record = error as Record<string, unknown>;
+    const details = [record.message, record.details, record.hint]
+      .filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
+    if (details.length) return details.join('\n');
+  }
+  return 'Please try again.';
+}
