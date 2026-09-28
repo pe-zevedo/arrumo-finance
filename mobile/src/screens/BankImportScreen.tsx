@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File as ExpoFile } from 'expo-file-system';
@@ -10,23 +10,46 @@ import { Screen } from '../components/Screen';
 import { SubcategorySelect } from '../components/SubcategorySelect';
 import {
   bankExpenseRows,
+  bankImportDisplayName,
   excludeImportedTransactions,
   parseBankWorkbook,
   reviewTransactions,
   validIsoDate,
   type ReviewedBankTransaction,
 } from '../lib/bankImport';
-import { parseMoneyToCents, parsePtDate, todayIso } from '../lib/format';
+import { formatDate, parseMoneyToCents, parsePtDate, todayIso } from '../lib/format';
 import { supabase } from '../lib/supabase';
 import { useExpenseSubcategories } from '../lib/useExpenseSubcategories';
 import { colors, spacing } from '../theme';
-import type { BankImportResult } from '../types';
+import type { BankImportResult, BankProvider } from '../types';
 
 interface BankImportScreenProps {
   userId: string;
   onClose: () => void;
   onImported: () => void;
 }
+
+interface BankImportCheckpoint {
+  bank_provider: BankProvider;
+  statement_type: BankImportResult['statementType'];
+  display_name: string;
+  source_file_name: string;
+  last_transaction_date: string;
+  imported_at: string;
+}
+
+const bankImportSlots: Array<{
+  bankProvider: BankProvider;
+  statementType: BankImportResult['statementType'];
+  label: string;
+}> = [
+  { bankProvider: 'bpi', statementType: 'account', label: 'BPI - Account' },
+  { bankProvider: 'bpi', statementType: 'credit_card', label: 'BPI - Card' },
+  { bankProvider: 'millennium', statementType: 'account', label: 'Millennium BCP - Account' },
+  { bankProvider: 'millennium', statementType: 'credit_card', label: 'Millennium BCP - Card' },
+  { bankProvider: 'santander', statementType: 'account', label: 'Santander - Account' },
+  { bankProvider: 'santander', statementType: 'credit_card', label: 'Santander - Card' },
+];
 
 const bankSpreadsheetTypes = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -41,12 +64,31 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
   const [transactions, setTransactions] = useState<ReviewedBankTransaction[]>([]);
   const [duplicatesHidden, setDuplicatesHidden] = useState(0);
   const [cardPaymentDate, setCardPaymentDate] = useState('');
+  const [checkpoints, setCheckpoints] = useState<BankImportCheckpoint[]>([]);
+  const [checkpointError, setCheckpointError] = useState<string | null>(null);
   const { customSubcategories, addCustomSubcategory } = useExpenseSubcategories();
+
+  useEffect(() => {
+    void loadCheckpoints();
+  }, [userId]);
 
   const includedCount = useMemo(
     () => transactions.filter((transaction) => transaction.included).length,
     [transactions],
   );
+
+  async function loadCheckpoints() {
+    const { data, error } = await supabase
+      .from('bank_import_checkpoints')
+      .select('bank_provider,statement_type,display_name,source_file_name,last_transaction_date,imported_at')
+      .eq('user_id', userId);
+    if (error) {
+      setCheckpointError(readableError(error));
+      return;
+    }
+    setCheckpoints((data ?? []) as BankImportCheckpoint[]);
+    setCheckpointError(null);
+  }
 
   async function chooseStatement() {
     const picked = await DocumentPicker.getDocumentAsync({
@@ -72,18 +114,31 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
       const base64 = asset.base64 ?? await new ExpoFile(asset.uri).base64();
       const parsed = parseBankWorkbook(base64, asset.name);
       const transactionIds = parsed.transactions.map((transaction) => transaction.bank_transaction_id);
-      const { data: existing, error: existingError } = transactionIds.length
-        ? await supabase
-          .from('expenses')
-          .select('bank_transaction_id')
-          .eq('user_id', userId)
-          .in('bank_transaction_id', transactionIds)
-        : { data: [], error: null };
-      if (existingError) throw existingError;
+      let hiddenTransactionIds: string[] = [];
+      if (transactionIds.length) {
+        const [expensesResult, exclusionsResult] = await Promise.all([
+          supabase
+            .from('expenses')
+            .select('bank_transaction_id')
+            .eq('user_id', userId)
+            .in('bank_transaction_id', transactionIds),
+          supabase
+            .from('bank_transaction_exclusions')
+            .select('bank_transaction_id')
+            .eq('user_id', userId)
+            .in('bank_transaction_id', transactionIds),
+        ]);
+        if (expensesResult.error) throw expensesResult.error;
+        if (exclusionsResult.error) throw exclusionsResult.error;
+        hiddenTransactionIds = [
+          ...(expensesResult.data ?? []).map((row) => row.bank_transaction_id as string),
+          ...(exclusionsResult.data ?? []).map((row) => row.bank_transaction_id as string),
+        ];
+      }
 
       const newTransactions = excludeImportedTransactions(
         parsed.transactions,
-        (existing ?? []).map((row) => row.bank_transaction_id as string),
+        hiddenTransactionIds,
       );
       setDuplicatesHidden(parsed.transactions.length - newTransactions.length);
       setResult({ ...parsed, transactions: newTransactions });
@@ -103,21 +158,23 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
   }
 
   async function save() {
+    if (!result) return;
     const selected = transactions.filter((transaction) => transaction.included);
-    if (!selected.length) {
-      Alert.alert('Nothing selected', 'Include at least one transaction.');
+    const excluded = transactions.filter((transaction) => !transaction.included);
+    if (!selected.length && !excluded.length && !duplicatesHidden) {
+      Alert.alert('Nothing to save', 'Choose another bank file.');
       return;
     }
 
-    const parsedCardPaymentDate = result?.statementType === 'credit_card' ? parsePtDate(cardPaymentDate) : null;
-    if (result?.statementType === 'credit_card' && !parsedCardPaymentDate) {
+    const parsedCardPaymentDate = result.statementType === 'credit_card' ? parsePtDate(cardPaymentDate) : null;
+    if (result.statementType === 'credit_card' && selected.length && !parsedCardPaymentDate) {
       Alert.alert('Invalid payment date', 'Enter the credit card payment date using DD/MM/YYYY.');
       return;
     }
 
     const rows = bankExpenseRows(userId, transactions, parseMoneyToCents, {
-      statementType: result?.statementType ?? 'account',
-      bankProvider: result?.bankProvider ?? 'millennium',
+      statementType: result.statementType,
+      bankProvider: result.bankProvider,
       cardPaymentDate: parsedCardPaymentDate,
       today: todayIso(),
     });
@@ -129,12 +186,16 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
     setSaving(true);
     try {
       const transactionIds = rows.map((row) => row.bank_transaction_id);
-      const { data: existing, error: existingError } = await supabase
-        .from('expenses')
-        .select('bank_transaction_id')
-        .eq('user_id', userId)
-        .in('bank_transaction_id', transactionIds);
-      if (existingError) throw existingError;
+      let existing: Array<{ bank_transaction_id: string | null }> = [];
+      if (transactionIds.length) {
+        const existingResult = await supabase
+          .from('expenses')
+          .select('bank_transaction_id')
+          .eq('user_id', userId)
+          .in('bank_transaction_id', transactionIds);
+        if (existingResult.error) throw existingResult.error;
+        existing = existingResult.data ?? [];
+      }
 
       const existingIds = new Set((existing ?? []).map((row) => row.bank_transaction_id as string));
       const newRows = rows.filter((row) => !existingIds.has(row.bank_transaction_id));
@@ -191,12 +252,49 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
         if (overdueError) throw overdueError;
       }
 
+      if (excluded.length) {
+        const exclusionRows = excluded.map((transaction) => ({
+          user_id: userId,
+          bank_transaction_id: transaction.bank_transaction_id,
+          bank_provider: result.bankProvider,
+          statement_type: result.statementType,
+          transaction_date: transaction.transaction_date,
+          merchant: transaction.merchant,
+          raw_description: transaction.raw_description,
+          amount_cents: transaction.amount_cents,
+          currency: transaction.currency,
+          excluded_at: new Date().toISOString(),
+        }));
+        const { error: exclusionError } = await supabase
+          .from('bank_transaction_exclusions')
+          .upsert(exclusionRows, { onConflict: 'user_id,bank_transaction_id' });
+        if (exclusionError) throw exclusionError;
+      }
+
+      if (result.periodEnd) {
+        const { error: checkpointSaveError } = await supabase
+          .from('bank_import_checkpoints')
+          .upsert({
+            user_id: userId,
+            bank_provider: result.bankProvider,
+            statement_type: result.statementType,
+            display_name: bankImportDisplayName(result.bankProvider, result.statementType, result.periodEnd),
+            source_file_name: result.statementName || 'Bank export',
+            last_transaction_date: result.periodEnd,
+            imported_at: new Date().toISOString(),
+          }, { onConflict: 'user_id,bank_provider,statement_type' });
+        if (checkpointSaveError) throw checkpointSaveError;
+        await loadCheckpoints();
+      }
+
       const imported = newRows.length;
       const refreshed = refreshCardStatus ? existingRows.length : 0;
       const duplicates = refreshCardStatus ? 0 : existingRows.length;
+      const exclusionsSaved = excluded.length;
+      const checkpointSaved = Boolean(result.periodEnd);
       Alert.alert(
         'Import complete',
-        `${imported} ${imported === 1 ? 'expense was' : 'expenses were'} added.${refreshed ? ` Payment status was refreshed for ${refreshed} existing ${refreshed === 1 ? 'expense' : 'expenses'}.` : ''}${duplicates ? ` ${duplicates} duplicate ${duplicates === 1 ? 'was' : 'were'} skipped.` : ''}`,
+        `${imported} ${imported === 1 ? 'expense was' : 'expenses were'} added.${exclusionsSaved ? ` ${exclusionsSaved} excluded ${exclusionsSaved === 1 ? 'transaction was' : 'transactions were'} remembered.` : ''}${checkpointSaved ? ' The latest imported file was updated.' : ''}${refreshed ? ` Payment status was refreshed for ${refreshed} existing ${refreshed === 1 ? 'expense' : 'expenses'}.` : ''}${duplicates ? ` ${duplicates} duplicate ${duplicates === 1 ? 'was' : 'were'} skipped.` : ''}`,
         [{ text: 'OK', onPress: () => { onImported(); onClose(); } }],
       );
     } catch (error) {
@@ -213,17 +311,38 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
       right={<Button label="Close" onPress={onClose} variant="ghost" />}
     >
       {!result ? (
-        <Card style={styles.sourceCard}>
-          <Text style={styles.sectionTitle}>Choose the bank export</Text>
-          <Button
-            label="Upload bank Excel"
-            onPress={() => void chooseStatement()}
-            loading={loading}
-            icon={<FileSpreadsheet size={18} color="#FFFFFF" />}
-          />
-          <Text style={styles.hint}>Arrumo reads the file on your phone. No bank file is uploaded or stored.</Text>
-          <Text style={styles.warning}>Account exports import debits. Credit-card exports import purchases and fees while ignoring refunds and repayments.</Text>
-        </Card>
+        <>
+          <Card style={styles.sourceCard}>
+            <Text style={styles.sectionTitle}>Choose the bank export</Text>
+            <Button
+              label="Upload bank Excel"
+              onPress={() => void chooseStatement()}
+              loading={loading}
+              icon={<FileSpreadsheet size={18} color="#FFFFFF" />}
+            />
+            <Text style={styles.hint}>Arrumo reads the file on your phone. No bank file is uploaded or stored.</Text>
+            <Text style={styles.warning}>Account exports import debits. Credit-card exports import purchases and fees while ignoring refunds and repayments.</Text>
+          </Card>
+
+          <Card style={styles.checkpointCard}>
+            <Text style={styles.sectionTitle}>Last imported files</Text>
+            {checkpointError ? <Text style={styles.checkpointError}>{checkpointError}</Text> : null}
+            {bankImportSlots.map((slot) => {
+              const checkpoint = checkpoints.find((candidate) => (
+                candidate.bank_provider === slot.bankProvider
+                && candidate.statement_type === slot.statementType
+              ));
+              return (
+                <View key={`${slot.bankProvider}-${slot.statementType}`} style={styles.checkpointRow}>
+                  <Text style={styles.checkpointName}>{checkpoint?.display_name ?? `${slot.label} - Never imported`}</Text>
+                  <Text style={styles.checkpointDate}>{checkpoint
+                    ? `Last transaction ${formatDate(checkpoint.last_transaction_date)}`
+                    : 'No completed import recorded'}</Text>
+                </View>
+              );
+            })}
+          </Card>
+        </>
       ) : (
         <>
           <Card style={styles.summaryCard}>
@@ -247,7 +366,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
             ) : null}
             <Text style={styles.meta}>{result.statementType === 'credit_card' ? 'Credit card' : 'Account'} · {transactions.length} new expenses · {includedCount} selected</Text>
             {duplicatesHidden ? (
-              <Text style={styles.duplicates}>{duplicatesHidden} already imported {duplicatesHidden === 1 ? 'expense was' : 'expenses were'} hidden.</Text>
+              <Text style={styles.duplicates}>{duplicatesHidden} previously processed {duplicatesHidden === 1 ? 'transaction was' : 'transactions were'} hidden.</Text>
             ) : null}
           </Card>
 
@@ -317,12 +436,20 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
             <Card style={styles.emptyCard}>
               <Text style={styles.sectionTitle}>{duplicatesHidden ? 'No new expenses' : 'No debits found'}</Text>
               <Text style={styles.meta}>{duplicatesHidden
-                ? 'All expense movements in this export were already imported.'
+                ? 'All expense movements in this export were already imported or excluded.'
                 : 'This export did not contain expense movements for the selected period.'}</Text>
             </Card>
           )}
 
-          {transactions.length ? <Button label={`Import ${includedCount} expenses`} onPress={() => void save()} loading={saving} disabled={!includedCount} /> : null}
+          {transactions.length ? (
+            <Button
+              label={includedCount ? `Import ${includedCount} expenses` : 'Save exclusions'}
+              onPress={() => void save()}
+              loading={saving}
+            />
+          ) : duplicatesHidden ? (
+            <Button label="Record this file" onPress={() => void save()} loading={saving} />
+          ) : null}
           <Button label="Choose another file" onPress={() => { setResult(null); setTransactions([]); setDuplicatesHidden(0); setCardPaymentDate(''); }} variant="secondary" />
         </>
       )}
@@ -332,6 +459,11 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
 
 const styles = StyleSheet.create({
   sourceCard: { gap: spacing.md },
+  checkpointCard: { gap: spacing.md },
+  checkpointRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm, gap: spacing.xs },
+  checkpointName: { color: colors.text, fontSize: 14, fontWeight: '700' },
+  checkpointDate: { color: colors.textMuted, fontSize: 12 },
+  checkpointError: { color: colors.danger, fontSize: 12, lineHeight: 18 },
   summaryCard: { gap: spacing.xs },
   transactionCard: { gap: spacing.md },
   includeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },

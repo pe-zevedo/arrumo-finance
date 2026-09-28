@@ -174,6 +174,14 @@ export function excludeImportedTransactions(
   return transactions.filter((transaction) => !existingIds.has(transaction.bank_transaction_id));
 }
 
+export function bankImportDisplayName(
+  provider: BankProvider,
+  statementType: BankImportResult['statementType'],
+  lastTransactionDate: string,
+): string {
+  return `${bankName(provider)} - ${statementType === 'credit_card' ? 'Card' : 'Account'} - ${lastTransactionDate}`;
+}
+
 export function validIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);

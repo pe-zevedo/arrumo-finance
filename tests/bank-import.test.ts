@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bankExpenseRows, excludeImportedTransactions, parseBankRows, reviewTransactions, validIsoDate } from '../mobile/src/lib/bankImport.ts';
+import { bankExpenseRows, bankImportDisplayName, excludeImportedTransactions, parseBankRows, reviewTransactions, validIsoDate } from '../mobile/src/lib/bankImport.ts';
 import type { BankImportTransaction } from '../mobile/src/types.ts';
 
 const transaction: BankImportTransaction = {
@@ -34,6 +34,17 @@ test('removes already imported transactions before review', () => {
   assert.deepEqual(
     excludeImportedTransactions(transactions, ['bank-1', 'bank-3']),
     [transactions[1]],
+  );
+});
+
+test('names an import from its bank, type and final transaction date', () => {
+  assert.equal(
+    bankImportDisplayName('santander', 'credit_card', '2026-09-24'),
+    'Santander - Card - 2026-09-24',
+  );
+  assert.equal(
+    bankImportDisplayName('millennium', 'account', '2026-09-25'),
+    'Millennium BCP - Account - 2026-09-25',
   );
 });
 
