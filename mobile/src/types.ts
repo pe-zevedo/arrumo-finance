@@ -1,7 +1,7 @@
 export type ExpenseStatus = 'pending' | 'paid' | 'overdue' | 'needs_review';
 export type ExpenseDisplayStatus = ExpenseStatus | 'partial';
 export type ExpenseSource = 'manual' | 'email' | 'recurring' | 'bank';
-export type BankProvider = 'millennium' | 'bpi';
+export type BankProvider = 'millennium' | 'bpi' | 'santander';
 
 export interface Expense {
   id: string;

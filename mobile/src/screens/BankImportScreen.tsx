@@ -27,7 +27,11 @@ interface BankImportScreenProps {
   onImported: () => void;
 }
 
-const bankXlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const bankSpreadsheetTypes = [
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+  'application/octet-stream',
+];
 
 export function BankImportScreen({ userId, onClose, onImported }: BankImportScreenProps) {
   const [loading, setLoading] = useState(false);
@@ -44,7 +48,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
 
   async function chooseStatement() {
     const picked = await DocumentPicker.getDocumentAsync({
-      type: [bankXlsxType, 'application/octet-stream'],
+      type: bankSpreadsheetTypes,
       copyToCacheDirectory: true,
       multiple: false,
       base64: true,
@@ -52,8 +56,8 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
     if (picked.canceled) return;
     const asset = picked.assets[0];
     if (!asset) return;
-    if (!asset.name.toLowerCase().endsWith('.xlsx')) {
-      Alert.alert('Choose an XLSX file', 'Export account movements from Millennium or BPI as an .xlsx file.');
+    if (!/\.xlsx?$/i.test(asset.name)) {
+      Alert.alert('Choose an Excel file', 'Export account or credit-card movements from Millennium, BPI or Santander as an .xls or .xlsx file.');
       return;
     }
     if (asset.size && asset.size > 12 * 1024 * 1024) {
@@ -69,7 +73,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
       setTransactions(reviewTransactions(parsed.transactions));
       setCardPaymentDate('');
     } catch (error) {
-      Alert.alert('Could not read bank file', error instanceof Error ? error.message : 'Choose another XLSX export.');
+      Alert.alert('Could not read bank file', error instanceof Error ? error.message : 'Choose another Excel export.');
     } finally {
       setLoading(false);
     }
@@ -188,20 +192,20 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
   return (
     <Screen
       title="Bank movements"
-      subtitle="Upload a Millennium or BPI movements XLSX, then review each expense."
+      subtitle="Upload a Millennium, BPI or Santander Excel export, then review each expense."
       right={<Button label="Close" onPress={onClose} variant="ghost" />}
     >
       {!result ? (
         <Card style={styles.sourceCard}>
           <Text style={styles.sectionTitle}>Choose the bank export</Text>
           <Button
-            label="Upload bank XLSX"
+            label="Upload bank Excel"
             onPress={() => void chooseStatement()}
             loading={loading}
             icon={<FileSpreadsheet size={18} color="#FFFFFF" />}
           />
           <Text style={styles.hint}>Arrumo reads the file on your phone. No bank file is uploaded or stored.</Text>
-          <Text style={styles.warning}>Millennium and BPI account exports import debits. Millennium credit-card exports import purchases and fees while ignoring refunds and repayments.</Text>
+          <Text style={styles.warning}>Account exports import debits. Credit-card exports import purchases and fees while ignoring refunds and repayments.</Text>
         </Card>
       ) : (
         <>
@@ -297,7 +301,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
           )}
 
           {transactions.length ? <Button label={`Import ${includedCount} expenses`} onPress={() => void save()} loading={saving} disabled={!includedCount} /> : null}
-          <Button label="Choose another XLSX" onPress={() => { setResult(null); setTransactions([]); setCardPaymentDate(''); }} variant="secondary" />
+          <Button label="Choose another file" onPress={() => { setResult(null); setTransactions([]); setCardPaymentDate(''); }} variant="secondary" />
         </>
       )}
     </Screen>

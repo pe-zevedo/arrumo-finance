@@ -37,6 +37,16 @@ interface MerchantSuggestion {
   category: string;
 }
 
+interface MovementFormat {
+  bankProvider: BankProvider;
+  statementType: BankImportResult['statementType'];
+  dateColumn: number;
+  valueDateColumn: number | null;
+  descriptionColumn: number;
+  amountColumn: number;
+  expenseSign: 'positive' | 'negative';
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const merchantRules: Array<{ terms: string[]; merchant: string; category: string }> = [
@@ -77,6 +87,7 @@ const merchantRules: Array<{ terms: string[]; merchant: string; category: string
   { terms: ['TIENDANIMAL'], merchant: 'Tiendanimal', category: 'Pet' },
   { terms: ['PETNESS'], merchant: 'Petness', category: 'Pet' },
   { terms: ['ZOOPLUS'], merchant: 'Zooplus', category: 'Pet' },
+  { terms: ['PARQ VET'], merchant: 'Parq Vet', category: 'Pet' },
   { terms: ['NETFLIX'], merchant: 'Netflix', category: 'Subscriptions' },
   { terms: ['SPOTIFY'], merchant: 'Spotify', category: 'Subscriptions' },
   { terms: ['DISNEY PLUS', 'DISNEY+'], merchant: 'Disney+', category: 'Subscriptions' },
@@ -99,6 +110,7 @@ const merchantRules: Array<{ terms: string[]; merchant: string; category: string
   { terms: ['CARRIS'], merchant: 'Carris', category: 'Carro' },
   { terms: ['RADIPECAS'], merchant: 'Radipecas', category: 'Carro' },
   { terms: ['METRO BARCELONA'], merchant: 'Metro Barcelona', category: 'Carro' },
+  { terms: ['VIA VERDE'], merchant: 'Via Verde', category: 'Carro' },
   { terms: ['EST SERVICO', 'POSTO AB'], merchant: 'Fuel station', category: 'Carro' },
   { terms: ['REVOLUT'], merchant: 'Revolut', category: 'Transfer' },
   { terms: ['MICROSOFT'], merchant: 'Microsoft', category: 'Subscriptions' },
@@ -112,7 +124,7 @@ export function parseBankWorkbook(base64: string, fileName: string): BankImportR
   try {
     workbook = read(base64, { type: 'base64', raw: true, cellDates: false });
   } catch {
-    throw new Error('This XLSX file could not be read. Export account movements from Millennium or BPI and try again.');
+    throw new Error('This Excel file could not be read. Export account or credit-card movements from Millennium, BPI or Santander and try again.');
   }
 
   for (const sheetName of workbook.SheetNames) {
@@ -126,19 +138,15 @@ export function parseBankWorkbook(base64: string, fileName: string): BankImportR
     }
   }
 
-  throw new Error('No supported Millennium or BPI movements table was found in this workbook.');
+  throw new Error('No supported Millennium, BPI or Santander movements table was found in this workbook.');
 }
 
 export function parseBankRows(rows: unknown[][], fileName: string): BankImportResult {
-  const headerIndex = rows.findIndex((row) => (
-    isAccountMovementHeader(row)
-    || isCreditCardMovementHeader(row)
-    || isBpiAccountMovementHeader(row)
-  ));
+  const headerIndex = rows.findIndex((row) => detectMovementFormat(row) !== null);
   if (headerIndex < 0) throw new Error('No supported bank movement table was found.');
-  const statementType = isCreditCardMovementHeader(rows[headerIndex]!) ? 'credit_card' : 'account';
-  const bankProvider: BankProvider = isBpiAccountMovementHeader(rows[headerIndex]!) ? 'bpi' : 'millennium';
-  return parseMovementRows(rows, headerIndex, fileName, statementType, bankProvider);
+  const format = detectMovementFormat(rows[headerIndex]!);
+  if (!format) throw new Error('No supported bank movement table was found.');
+  return parseMovementRows(rows, headerIndex, fileName, format);
 }
 
 export function parseMillenniumWorkbook(base64: string, fileName: string): BankImportResult {
@@ -218,10 +226,10 @@ function parseMovementRows(
   rows: unknown[][],
   headerIndex: number,
   fileName: string,
-  statementType: BankImportResult['statementType'],
-  bankProvider: BankProvider,
+  format: MovementFormat,
 ): BankImportResult {
-  const amountHeader = cleanText(rows[headerIndex]?.[statementType === 'credit_card' ? 4 : 3]);
+  const { bankProvider, statementType } = format;
+  const amountHeader = cleanText(rows[headerIndex]?.[format.amountColumn]);
   const accountMetadata = cleanText(metadataValue(rows, 'conta e moeda'));
   const currency = metadataValue(rows, 'moeda base')?.toString().toUpperCase().match(/[A-Z]{3}/)?.[0]
     ?? amountHeader.toUpperCase().match(/\b[A-Z]{3}\b/)?.[0]
@@ -229,26 +237,33 @@ function parseMovementRows(
     ?? 'EUR';
   const periodStart = parseWorkbookDate(metadataValue(rows, 'data de'));
   const periodEnd = parseWorkbookDate(metadataValue(rows, 'data at'));
+  const santanderCardId = cleanText(rows.find((row) => normalized(row[0]).startsWith('n cartao'))?.[0]);
+  const santanderHolder = bankProvider === 'santander' ? cleanText(rows[1]?.[0]) : '';
   const accountId = cleanText(rows.find((row) => normalized(row[0]).startsWith('extrato da conta'))?.[2])
-    || accountMetadata;
+    || accountMetadata
+    || santanderCardId
+    || santanderHolder
+    || `${bankProvider}-${statementType}`;
   const occurrences = new Map<string, number>();
   const transactions: BankImportTransaction[] = [];
-  const amountColumn = statementType === 'credit_card' ? 4 : 3;
-  const lastPaymentDate = statementType === 'credit_card' ? latestCardPaymentDate(rows, headerIndex, amountColumn) : null;
+  const lastPaymentDate = statementType === 'credit_card' ? latestCardPaymentDate(rows, headerIndex, format) : null;
 
   for (const row of rows.slice(headerIndex + 1)) {
-    const amount = parseAmount(row[amountColumn]);
-    const transactionDate = parseWorkbookDate(row[0]);
-    const description = cleanText(row[2]);
+    const amount = parseAmount(row[format.amountColumn]);
+    const transactionDate = parseWorkbookDate(row[format.dateColumn]);
+    const description = cleanText(row[format.descriptionColumn]);
     if (amount === null) continue;
-    const isExpense = statementType === 'credit_card' ? amount > 0 : amount < 0;
+    const isExpense = format.expenseSign === 'positive' ? amount > 0 : amount < 0;
     if (!isExpense || !transactionDate || !description) continue;
+    if (statementType === 'account' && bankProvider === 'santander' && isCardPayment(description)) continue;
 
-    const valueDate = parseWorkbookDate(row[1]) ?? transactionDate;
+    const valueDate = format.valueDateColumn === null
+      ? transactionDate
+      : parseWorkbookDate(row[format.valueDateColumn]) ?? transactionDate;
     const amountCents = Math.round(Math.abs(amount) * 100);
     if (amountCents <= 0) continue;
 
-    const suggestion = suggestMerchant(description);
+    const suggestion = suggestMerchant(description, bankProvider);
     const identityParts = [accountId, transactionDate, valueDate, amountCents, currency, normalized(description)];
     if (statementType === 'credit_card') identityParts.unshift(statementType);
     const signature = identityParts.join('|');
@@ -256,7 +271,7 @@ function parseMovementRows(
     occurrences.set(signature, occurrence);
     const paid = statementType === 'account' || (lastPaymentDate !== null && transactionDate <= lastPaymentDate);
     transactions.push({
-      bank_transaction_id: `millennium-${stableHash(`${signature}|${occurrence}`)}`,
+      bank_transaction_id: `${bankProvider === 'santander' ? 'santander' : 'millennium'}-${stableHash(`${signature}|${occurrence}`)}`,
       transaction_date: transactionDate,
       merchant: suggestion.merchant,
       raw_description: description,
@@ -270,12 +285,12 @@ function parseMovementRows(
 
   const movementDates = rows
     .slice(headerIndex + 1)
-    .map((row) => parseWorkbookDate(row[0]))
+    .map((row) => parseWorkbookDate(row[format.dateColumn]))
     .filter((value): value is string => value !== null)
     .sort();
 
   return {
-    statementName: cleanText(fileName) || `${bankProvider === 'bpi' ? 'BPI' : 'Millennium'} account movements`,
+    statementName: cleanText(fileName) || `${bankName(bankProvider)} ${statementType === 'credit_card' ? 'credit-card' : 'account'} movements`,
     bankProvider,
     statementType,
     lastPaymentDate,
@@ -285,16 +300,78 @@ function parseMovementRows(
   };
 }
 
-function latestCardPaymentDate(rows: unknown[][], headerIndex: number, amountColumn: number): string | null {
+function latestCardPaymentDate(rows: unknown[][], headerIndex: number, format: MovementFormat): string | null {
   let latest: string | null = null;
   for (const row of rows.slice(headerIndex + 1)) {
-    const description = normalized(row[2]);
-    const amount = parseAmount(row[amountColumn]);
-    if (amount === null || amount >= 0 || !description.includes('pagamento cartao')) continue;
-    const paymentDate = parseWorkbookDate(row[1]) ?? parseWorkbookDate(row[0]);
+    const description = cleanText(row[format.descriptionColumn]);
+    const amount = parseAmount(row[format.amountColumn]);
+    if (amount === null || !isCardPayment(description)) continue;
+    const isPaymentSign = format.expenseSign === 'positive' ? amount < 0 : amount > 0;
+    if (!isPaymentSign) continue;
+    const paymentDate = (format.valueDateColumn === null ? null : parseWorkbookDate(row[format.valueDateColumn]))
+      ?? parseWorkbookDate(row[format.dateColumn]);
     if (paymentDate && (latest === null || paymentDate > latest)) latest = paymentDate;
   }
   return latest;
+}
+
+function detectMovementFormat(row: unknown[]): MovementFormat | null {
+  if (isSantanderCreditCardMovementHeader(row)) {
+    return {
+      bankProvider: 'santander',
+      statementType: 'credit_card',
+      dateColumn: 0,
+      valueDateColumn: null,
+      descriptionColumn: 1,
+      amountColumn: 3,
+      expenseSign: 'negative',
+    };
+  }
+  if (isSantanderAccountMovementHeader(row)) {
+    return {
+      bankProvider: 'santander',
+      statementType: 'account',
+      dateColumn: 0,
+      valueDateColumn: 1,
+      descriptionColumn: 2,
+      amountColumn: 3,
+      expenseSign: 'negative',
+    };
+  }
+  if (isCreditCardMovementHeader(row)) {
+    return {
+      bankProvider: 'millennium',
+      statementType: 'credit_card',
+      dateColumn: 0,
+      valueDateColumn: 1,
+      descriptionColumn: 2,
+      amountColumn: 4,
+      expenseSign: 'positive',
+    };
+  }
+  if (isBpiAccountMovementHeader(row)) {
+    return {
+      bankProvider: 'bpi',
+      statementType: 'account',
+      dateColumn: 0,
+      valueDateColumn: 1,
+      descriptionColumn: 2,
+      amountColumn: 3,
+      expenseSign: 'negative',
+    };
+  }
+  if (isAccountMovementHeader(row)) {
+    return {
+      bankProvider: 'millennium',
+      statementType: 'account',
+      dateColumn: 0,
+      valueDateColumn: 1,
+      descriptionColumn: 2,
+      amountColumn: 3,
+      expenseSign: 'negative',
+    };
+  }
+  return null;
 }
 
 function isAccountMovementHeader(row: unknown[]): boolean {
@@ -324,25 +401,42 @@ function isBpiAccountMovementHeader(row: unknown[]): boolean {
     && cells[4]?.startsWith('saldo em ') === true;
 }
 
+function isSantanderAccountMovementHeader(row: unknown[]): boolean {
+  const cells = row.slice(0, 5).map(normalized);
+  return cells[0] === 'data operacao'
+    && cells[1] === 'data valor'
+    && cells[2] === 'descricao'
+    && cells[3]?.startsWith('montante') === true
+    && cells[4]?.startsWith('saldo contabilistico') === true;
+}
+
+function isSantanderCreditCardMovementHeader(row: unknown[]): boolean {
+  const cells = row.slice(0, 4).map(normalized);
+  return cells[0] === 'data operacao'
+    && cells[1] === 'descricao'
+    && cells[2] === ''
+    && cells[3]?.startsWith('montante') === true;
+}
+
 function metadataValue(rows: unknown[][], label: string): unknown {
   const row = rows.find((candidate) => normalized(candidate[0]).startsWith(label));
   return row?.find((cell, index) => index > 0 && cell !== null && cell !== undefined && cleanText(cell) !== '');
 }
 
-function suggestMerchant(description: string): MerchantSuggestion {
+function suggestMerchant(description: string, bankProvider: BankProvider): MerchantSuggestion {
   const search = normalized(description).toUpperCase();
 
-  if (/PAGAMENTO CARTAO (DE )?CREDITO/.test(search)) {
-    return { merchant: 'Millennium credit card', category: 'Credit card payment' };
+  if (isCardPayment(description)) {
+    return { merchant: `${bankName(bankProvider)} credit card`, category: 'Credit card payment' };
   }
   if (search.startsWith('COM MAN CONTA') || search.includes('COMISSAO')) {
-    return { merchant: 'Millennium BCP', category: 'Bank fees' };
+    return { merchant: bankName(bankProvider), category: 'Bank fees' };
   }
   if (search.startsWith('IMPOSTO SELO') || search.startsWith('IMPOSTO DO SELO')) {
     return { merchant: 'Autoridade Tributaria', category: 'Taxes' };
   }
   if (search.startsWith('CUSTO DE SERVICO') || search.startsWith('TAXAS POSTOS')) {
-    return { merchant: 'Millennium BCP', category: 'Bank fees' };
+    return { merchant: bankName(bankProvider), category: 'Bank fees' };
   }
 
   for (const rule of merchantRules) {
@@ -356,16 +450,34 @@ function suggestMerchant(description: string): MerchantSuggestion {
     return { merchant: titleCase(cleanMerchant(transfer[1])), category: 'Transfer' };
   }
 
+  const santanderTransfer = description.match(/^Trf\.?(?:\s+MB\s+WAY)?\s+para\s+(.+)$/i);
+  if (santanderTransfer?.[1]) {
+    return { merchant: titleCase(cleanMerchant(santanderTransfer[1])), category: 'Transfer' };
+  }
+
   const directDebit = description.match(/^DD\s+(.+?)(?:\s{2,}|\s+PT\d|\s+\d{7,})/i);
   if (directDebit?.[1]) {
     return { merchant: titleCase(cleanMerchant(directDebit[1])), category: 'Direct debit' };
   }
 
   const merchant = cleanMerchant(description
+    .replace(/^COMPRA\s+TPA\*\d+\s+/i, '')
     .replace(/^COMPRA\s+\d{4}\s+/i, '')
     .replace(/^(COMPRA|PAGAMENTO|PAG|LEVANTAMENTO)\s+/i, '')
     .replace(/\s{2,}.+$/, ''));
   return { merchant: titleCase(merchant) || description, category: 'Other' };
+}
+
+function isCardPayment(description: string): boolean {
+  const search = normalized(description);
+  return /pagamento(?: de)?(?: conta)? cartao(?: de credito)?/.test(search)
+    || search.includes('pagamento cta cartao');
+}
+
+function bankName(provider: BankProvider): string {
+  if (provider === 'bpi') return 'BPI';
+  if (provider === 'santander') return 'Santander';
+  return 'Millennium BCP';
 }
 
 function cleanMerchant(value: string): string {

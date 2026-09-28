@@ -183,3 +183,54 @@ test('parses BPI account movements and ignores credits', () => {
     { merchant: 'Carris', category: 'Carro', amount_cents: 300, paid: true },
   ]);
 });
+
+test('parses Santander account movements and excludes credits and the card settlement', () => {
+  const rows = [
+    ['Segunda-feira, 28 de Setembro de 2026'],
+    ['Account holder'],
+    ['Saldos e movimentos'],
+    ['Data Operação', 'Data valor', 'Descrição', 'Montante( EUR )', 'Saldo Contabilístico( EUR )'],
+    ['22-09-2026', '22-09-2026', 'Via Verde', -9.3, -9.3],
+    ['21-09-2026', '21-09-2026', 'Trf. MB WAY para Example Person', -50, 0],
+    ['21-09-2026', '21-09-2026', 'Trf. MB WAY de Example Person', 50, 50],
+    ['07-09-2026', '07-09-2026', 'Pagamento de conta cartão', -297.63, 0.27],
+    ['14-09-2026', '14-09-2026', 'Comissão de manutenção de conta pacote', -1.3, -1.03],
+  ];
+
+  const parsed = parseBankRows(rows, 'Santander - conta.xls');
+  assert.equal(parsed.bankProvider, 'santander');
+  assert.equal(parsed.statementType, 'account');
+  assert.equal(parsed.periodStart, '2026-09-07');
+  assert.equal(parsed.periodEnd, '2026-09-22');
+  assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents, paid }) => ({ merchant, category, amount_cents, paid })), [
+    { merchant: 'Via Verde', category: 'Carro', amount_cents: 930, paid: true },
+    { merchant: 'Example Person', category: 'Transfer', amount_cents: 5000, paid: true },
+    { merchant: 'Santander', category: 'Bank fees', amount_cents: 130, paid: true },
+  ]);
+});
+
+test('parses Santander card purchases with reversed signs and detects the repayment date', () => {
+  const rows = [
+    ['Segunda-feira, 28 de Setembro de 2026'],
+    ['Account holder'],
+    ['Consulta Movimentos Cartão Créd'],
+    ['Nº Cartão XXXXXXXXXXXX6795'],
+    ['Data Operação', 'Descrição', '', 'Montante (EUR)'],
+    ['24-09-2026', 'COMPRA TPA*6795 SURAJ BOHARA ALMADA', '', -11.4],
+    ['12-09-2026', 'COMPRA TPA*6795 HPCP COMPUTING & PRI', '', -5.49],
+    ['07-09-2026', 'PAGAMENTO CTA_CARTÃO APP/NETBANCO', '', 297.63],
+    ['02-09-2026', 'COMPRA TPA*6795 PARQ VET CONSULT FEIJO', '', -40],
+    ['01-09-2026', 'COMISSAO DISPONIBILIZACAO CARTAO CRÉDITO-6795', '', -3],
+  ];
+
+  const parsed = parseBankRows(rows, 'Santander - cartao.xls');
+  assert.equal(parsed.bankProvider, 'santander');
+  assert.equal(parsed.statementType, 'credit_card');
+  assert.equal(parsed.lastPaymentDate, '2026-09-07');
+  assert.deepEqual(parsed.transactions.map(({ merchant, category, amount_cents, paid, settled_date }) => ({ merchant, category, amount_cents, paid, settled_date })), [
+    { merchant: 'Suraj Bohara Almada', category: 'Other', amount_cents: 1140, paid: false, settled_date: null },
+    { merchant: 'Hpcp Computing & Pri', category: 'Other', amount_cents: 549, paid: false, settled_date: null },
+    { merchant: 'Parq Vet', category: 'Pet', amount_cents: 4000, paid: true, settled_date: '2026-09-07' },
+    { merchant: 'Santander', category: 'Bank fees', amount_cents: 300, paid: true, settled_date: '2026-09-07' },
+  ]);
+});
