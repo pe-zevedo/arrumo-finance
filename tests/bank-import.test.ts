@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bankExpenseRows, parseBankRows, reviewTransactions, validIsoDate } from '../mobile/src/lib/bankImport.ts';
+import { bankExpenseRows, excludeImportedTransactions, parseBankRows, reviewTransactions, validIsoDate } from '../mobile/src/lib/bankImport.ts';
 import type { BankImportTransaction } from '../mobile/src/types.ts';
 
 const transaction: BankImportTransaction = {
@@ -22,6 +22,19 @@ test('prepares detected bank transactions for review', () => {
     amountInput: '12,34',
     descriptionInput: '',
   }]);
+});
+
+test('removes already imported transactions before review', () => {
+  const transactions = [
+    transaction,
+    { ...transaction, bank_transaction_id: 'bank-2', merchant: 'Zara' },
+    { ...transaction, bank_transaction_id: 'bank-3', merchant: 'Via Verde' },
+  ];
+
+  assert.deepEqual(
+    excludeImportedTransactions(transactions, ['bank-1', 'bank-3']),
+    [transactions[1]],
+  );
 });
 
 test('builds paid bank expense rows and excludes disabled transactions', () => {

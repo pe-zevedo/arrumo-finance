@@ -166,6 +166,14 @@ export function reviewTransactions(transactions: BankImportTransaction[]): Revie
   }));
 }
 
+export function excludeImportedTransactions(
+  transactions: BankImportTransaction[],
+  existingTransactionIds: Iterable<string>,
+): BankImportTransaction[] {
+  const existingIds = new Set(existingTransactionIds);
+  return transactions.filter((transaction) => !existingIds.has(transaction.bank_transaction_id));
+}
+
 export function validIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split('-').map(Number);

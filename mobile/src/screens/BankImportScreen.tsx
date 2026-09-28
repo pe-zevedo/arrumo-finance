@@ -10,6 +10,7 @@ import { Screen } from '../components/Screen';
 import { SubcategorySelect } from '../components/SubcategorySelect';
 import {
   bankExpenseRows,
+  excludeImportedTransactions,
   parseBankWorkbook,
   reviewTransactions,
   validIsoDate,
@@ -38,6 +39,7 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<BankImportResult | null>(null);
   const [transactions, setTransactions] = useState<ReviewedBankTransaction[]>([]);
+  const [duplicatesHidden, setDuplicatesHidden] = useState(0);
   const [cardPaymentDate, setCardPaymentDate] = useState('');
   const { customSubcategories, addCustomSubcategory } = useExpenseSubcategories();
 
@@ -69,8 +71,23 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
     try {
       const base64 = asset.base64 ?? await new ExpoFile(asset.uri).base64();
       const parsed = parseBankWorkbook(base64, asset.name);
-      setResult(parsed);
-      setTransactions(reviewTransactions(parsed.transactions));
+      const transactionIds = parsed.transactions.map((transaction) => transaction.bank_transaction_id);
+      const { data: existing, error: existingError } = transactionIds.length
+        ? await supabase
+          .from('expenses')
+          .select('bank_transaction_id')
+          .eq('user_id', userId)
+          .in('bank_transaction_id', transactionIds)
+        : { data: [], error: null };
+      if (existingError) throw existingError;
+
+      const newTransactions = excludeImportedTransactions(
+        parsed.transactions,
+        (existing ?? []).map((row) => row.bank_transaction_id as string),
+      );
+      setDuplicatesHidden(parsed.transactions.length - newTransactions.length);
+      setResult({ ...parsed, transactions: newTransactions });
+      setTransactions(reviewTransactions(newTransactions));
       setCardPaymentDate('');
     } catch (error) {
       Alert.alert('Could not read bank file', error instanceof Error ? error.message : 'Choose another Excel export.');
@@ -228,7 +245,10 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
                 />
               </>
             ) : null}
-            <Text style={styles.meta}>{result.statementType === 'credit_card' ? 'Credit card' : 'Account'} · {transactions.length} expenses found · {includedCount} selected</Text>
+            <Text style={styles.meta}>{result.statementType === 'credit_card' ? 'Credit card' : 'Account'} · {transactions.length} new expenses · {includedCount} selected</Text>
+            {duplicatesHidden ? (
+              <Text style={styles.duplicates}>{duplicatesHidden} already imported {duplicatesHidden === 1 ? 'expense was' : 'expenses were'} hidden.</Text>
+            ) : null}
           </Card>
 
           {transactions.length ? transactions.map((transaction, index) => (
@@ -295,13 +315,15 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
             </Card>
           )) : (
             <Card style={styles.emptyCard}>
-              <Text style={styles.sectionTitle}>No debits found</Text>
-              <Text style={styles.meta}>This export did not contain expense movements for the selected period.</Text>
+              <Text style={styles.sectionTitle}>{duplicatesHidden ? 'No new expenses' : 'No debits found'}</Text>
+              <Text style={styles.meta}>{duplicatesHidden
+                ? 'All expense movements in this export were already imported.'
+                : 'This export did not contain expense movements for the selected period.'}</Text>
             </Card>
           )}
 
           {transactions.length ? <Button label={`Import ${includedCount} expenses`} onPress={() => void save()} loading={saving} disabled={!includedCount} /> : null}
-          <Button label="Choose another file" onPress={() => { setResult(null); setTransactions([]); setCardPaymentDate(''); }} variant="secondary" />
+          <Button label="Choose another file" onPress={() => { setResult(null); setTransactions([]); setDuplicatesHidden(0); setCardPaymentDate(''); }} variant="secondary" />
         </>
       )}
     </Screen>
@@ -324,6 +346,7 @@ const styles = StyleSheet.create({
   meta: { color: colors.textMuted, lineHeight: 20 },
   hint: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
   warning: { color: colors.warning, fontSize: 12, lineHeight: 18 },
+  duplicates: { color: colors.primary, fontSize: 12, fontWeight: '700', lineHeight: 18 },
   valueRow: { flexDirection: 'row', gap: spacing.md },
   valueField: { flex: 1 },
   currencyField: { width: 100 },
