@@ -37,14 +37,14 @@ test('removes already imported transactions before review', () => {
   );
 });
 
-test('names an import from its bank, type and final transaction date', () => {
+test('names an import using only its bank and type', () => {
   assert.equal(
-    bankImportDisplayName('santander', 'credit_card', '2026-09-24'),
-    'Santander - Card - 2026-09-24',
+    bankImportDisplayName('santander', 'credit_card'),
+    'Santander - Card',
   );
   assert.equal(
-    bankImportDisplayName('millennium', 'account', '2026-09-25'),
-    'Millennium BCP - Account - 2026-09-25',
+    bankImportDisplayName('millennium', 'account'),
+    'Millennium BCP - Account',
   );
 });
 

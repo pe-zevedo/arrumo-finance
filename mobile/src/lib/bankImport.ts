@@ -177,9 +177,8 @@ export function excludeImportedTransactions(
 export function bankImportDisplayName(
   provider: BankProvider,
   statementType: BankImportResult['statementType'],
-  lastTransactionDate: string,
 ): string {
-  return `${bankName(provider)} - ${statementType === 'credit_card' ? 'Card' : 'Account'} - ${lastTransactionDate}`;
+  return `${bankName(provider)} - ${statementType === 'credit_card' ? 'Card' : 'Account'}`;
 }
 
 export function validIsoDate(value: string): boolean {

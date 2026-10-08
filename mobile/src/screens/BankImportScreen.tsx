@@ -271,30 +271,28 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
         if (exclusionError) throw exclusionError;
       }
 
-      if (result.periodEnd) {
-        const { error: checkpointSaveError } = await supabase
-          .from('bank_import_checkpoints')
-          .upsert({
-            user_id: userId,
-            bank_provider: result.bankProvider,
-            statement_type: result.statementType,
-            display_name: bankImportDisplayName(result.bankProvider, result.statementType, result.periodEnd),
-            source_file_name: result.statementName || 'Bank export',
-            last_transaction_date: result.periodEnd,
-            imported_at: new Date().toISOString(),
-          }, { onConflict: 'user_id,bank_provider,statement_type' });
-        if (checkpointSaveError) throw checkpointSaveError;
-        await loadCheckpoints();
-      }
+      const uploadDate = todayIso();
+      const { error: checkpointSaveError } = await supabase
+        .from('bank_import_checkpoints')
+        .upsert({
+          user_id: userId,
+          bank_provider: result.bankProvider,
+          statement_type: result.statementType,
+          display_name: bankImportDisplayName(result.bankProvider, result.statementType),
+          source_file_name: result.statementName || 'Bank export',
+          last_transaction_date: uploadDate,
+          imported_at: new Date().toISOString(),
+        }, { onConflict: 'user_id,bank_provider,statement_type' });
+      if (checkpointSaveError) throw checkpointSaveError;
+      await loadCheckpoints();
 
       const imported = newRows.length;
       const refreshed = refreshCardStatus ? existingRows.length : 0;
       const duplicates = refreshCardStatus ? 0 : existingRows.length;
       const exclusionsSaved = excluded.length;
-      const checkpointSaved = Boolean(result.periodEnd);
       Alert.alert(
         'Import complete',
-        `${imported} ${imported === 1 ? 'expense was' : 'expenses were'} added.${exclusionsSaved ? ` ${exclusionsSaved} excluded ${exclusionsSaved === 1 ? 'transaction was' : 'transactions were'} remembered.` : ''}${checkpointSaved ? ' The latest imported file was updated.' : ''}${refreshed ? ` Payment status was refreshed for ${refreshed} existing ${refreshed === 1 ? 'expense' : 'expenses'}.` : ''}${duplicates ? ` ${duplicates} duplicate ${duplicates === 1 ? 'was' : 'were'} skipped.` : ''}`,
+        `${imported} ${imported === 1 ? 'expense was' : 'expenses were'} added.${exclusionsSaved ? ` ${exclusionsSaved} excluded ${exclusionsSaved === 1 ? 'transaction was' : 'transactions were'} remembered.` : ''} The latest imported file was updated.${refreshed ? ` Payment status was refreshed for ${refreshed} existing ${refreshed === 1 ? 'expense' : 'expenses'}.` : ''}${duplicates ? ` ${duplicates} duplicate ${duplicates === 1 ? 'was' : 'were'} skipped.` : ''}`,
         [{ text: 'OK', onPress: () => { onImported(); onClose(); } }],
       );
     } catch (error) {
@@ -334,9 +332,9 @@ export function BankImportScreen({ userId, onClose, onImported }: BankImportScre
               ));
               return (
                 <View key={`${slot.bankProvider}-${slot.statementType}`} style={styles.checkpointRow}>
-                  <Text style={styles.checkpointName}>{checkpoint?.display_name ?? `${slot.label} - Never imported`}</Text>
+                  <Text style={styles.checkpointName}>{checkpoint ? slot.label : `${slot.label} - Never imported`}</Text>
                   <Text style={styles.checkpointDate}>{checkpoint
-                    ? `Last transaction ${formatDate(checkpoint.last_transaction_date)}`
+                    ? `Last transaction date ${formatDate(localDateFromTimestamp(checkpoint.imported_at, checkpoint.last_transaction_date))}`
                     : 'No completed import recorded'}</Text>
                 </View>
               );
@@ -497,6 +495,15 @@ function readableError(error: unknown): string {
     if (details.length) return details.join('\n');
   }
   return 'Please try again.';
+}
+
+function localDateFromTimestamp(value: string, fallback: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
 function cardImportState(paid: boolean, paymentDateInput: string): 'paid' | 'pending' | 'overdue' {
